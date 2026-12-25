@@ -133,7 +133,12 @@ export function useSwipe(
 						)
 					: null;
 			finish();
-			if (choice) {
+			// A key may have voted this card away while the finger held it.
+			if (
+				choice &&
+				ended.card.isConnected &&
+				ended.card.matches(".top")
+			) {
 				ended.card.classList.remove("dragging");
 				latest.current.onSwipe(choice);
 			} else if (ended.moved) release(ended.card);
