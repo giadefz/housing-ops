@@ -13,4 +13,11 @@ describe("ireland pack", () => {
 		).not.toThrow();
 		expect(() => irelandPack.attributeSchema.parse({ ber: "Z" })).toThrow();
 	});
+	it("accepts every rating on the BER scale", () => {
+		const scale = "A1 A2 A3 B1 B2 B3 C1 C2 C3 D1 D2 E1 E2 F G".split(" ");
+		const rejected = scale.filter(
+			(ber) => !irelandPack.attributeSchema.safeParse({ ber }).success,
+		);
+		expect(rejected).toEqual([]);
+	});
 });

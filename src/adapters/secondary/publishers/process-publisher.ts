@@ -31,6 +31,8 @@ function runProcess(
 	return new Promise((resolve, reject) => {
 		const child = spawn(entry.command, entry.args, {
 			env: { ...process.env, ...entry.env },
+			// stdout is not read: a piped one would fill up and block the command.
+			stdio: ["pipe", "ignore", "pipe"],
 			signal: timeoutSignal(entry.timeoutMs),
 		});
 		let stderr = "";
@@ -49,6 +51,8 @@ function runProcess(
 				),
 			);
 		});
+		// A command may exit without reading stdin (EPIPE); its exit code decides.
+		child.stdin.on("error", () => {});
 		child.stdin.end(JSON.stringify(envelope));
 	});
 }
