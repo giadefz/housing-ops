@@ -86,4 +86,15 @@ describe("createProcessPublisher", () => {
 			publisher.publish("offer.passed", payload),
 		).rejects.toThrow(/code 3/);
 	});
+
+	it("ignores stdout, however much the command prints", async () => {
+		const print =
+			"process.stdout.write('x'.repeat(1 << 20), () => process.exit(0))";
+		const publisher = createProcessPublisher(
+			entry({ args: ["-e", print], timeoutMs: 3000 }),
+		);
+		await expect(
+			publisher.publish("offer.passed", payload),
+		).resolves.toBeUndefined();
+	});
 });
