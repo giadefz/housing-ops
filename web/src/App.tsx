@@ -316,7 +316,16 @@ export function App({
 							/>
 						)}
 						{tab === "profile" && (
-							<Profile me={me} onReset={reset} />
+							<Profile
+								me={me}
+								stats={stats}
+								onRename={(name) =>
+									void source
+										.rename(name, newKey())
+										.then(refresh)
+								}
+								onReset={reset}
+							/>
 						)}
 						<NavBar
 							tab={tab}

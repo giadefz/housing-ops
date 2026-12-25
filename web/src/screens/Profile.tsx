@@ -1,31 +1,136 @@
-import type { Me } from "../model/types";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { clean, NAME_MAX } from "../model/limits";
+import type { Me, Stats } from "../model/types";
 import { Avatar } from "../ui/Avatar";
 
-export function Profile({ me, onReset }: { me: Me; onReset?: () => void }) {
-	const people = me.partner ? [me.name, me.partner.name] : [me.name];
+export function Profile({
+	me,
+	stats,
+	onRename,
+	onReset,
+}: {
+	me: Me;
+	stats: Stats;
+	onRename: (name: string) => void;
+	/** Only the demo can start over. */
+	onReset?: () => void;
+}) {
+	const [name, setName] = useState(me.name);
+	const [asking, setAsking] = useState(false);
+	const box = useRef<HTMLDivElement>(null);
+	const reset = useRef<HTMLButtonElement>(null);
+	const kept = clean(name, NAME_MAX);
+
+	useEffect(() => setName(me.name), [me.name]);
+	// The question takes the focus; keeping everything gives it back.
+	const asked = useRef(false);
+	useEffect(() => {
+		if (asking) {
+			box.current?.querySelector("button")?.focus();
+			box.current?.scrollIntoView({ block: "nearest" });
+		} else if (asked.current) reset.current?.focus();
+		asked.current = asking;
+	}, [asking]);
+
+	const people = [
+		{ name: me.name, role: "You", mine: true },
+		...(me.partner
+			? [{ name: me.partner.name, role: "Your partner", mine: false }]
+			: []),
+	];
+	const numbers = [
+		...(stats.inTune === null ? [] : [["In tune", `${stats.inTune}%`]]),
+		["Homes seen", String(stats.seen)],
+		["In common", String(stats.inCommon)],
+	];
+
 	return (
 		<main class="page profile">
 			<h2>Profile</h2>
 			<ul class="people">
-				{people.map((name, i) => (
-					<li key={name}>
-						<Avatar name={name} size={88} />
-						<strong>{name}</strong>
-						<span>{i === 0 ? "You" : "Your partner"}</span>
+				{people.map((person) => (
+					<li key={person.role}>
+						<Avatar
+							name={person.name}
+							mine={person.mine}
+							size={80}
+						/>
+						<strong>{person.name}</strong>
+						<span>{person.role}</span>
 					</li>
 				))}
 			</ul>
-			{onReset && (
-				<>
-					<p class="about">
-						This is a demo: the homes are invented and {people[1]}{" "}
-						is simulated. Your votes stay in this browser.
-					</p>
-					<button type="button" class="secondary" onClick={onReset}>
+			<dl class="numbers">
+				{numbers.map(([term, value]) => (
+					<div key={term}>
+						<dt>{term}</dt>
+						<dd>{value}</dd>
+					</div>
+				))}
+			</dl>
+			<form
+				class="rename"
+				onSubmit={(e) => {
+					e.preventDefault();
+					if (!kept) return;
+					setName(kept);
+					onRename(kept);
+				}}
+			>
+				<label for="my-name">Your name</label>
+				<input
+					id="my-name"
+					value={name}
+					maxLength={NAME_MAX}
+					autocomplete="off"
+					enterkeyhint="done"
+					onInput={(e) => setName(e.currentTarget.value)}
+				/>
+				<button
+					type="submit"
+					class="secondary"
+					disabled={!kept || kept === me.name}
+				>
+					Save
+				</button>
+			</form>
+			<p class="about">
+				This is a demo. Homes and {me.partner?.name} are made up, and
+				everything stays in this browser.
+			</p>
+			{onReset &&
+				(asking ? (
+					<div
+						ref={box}
+						class="confirm"
+						role="group"
+						aria-labelledby="sure"
+					>
+						<p id="sure">
+							Reset the demo? Votes, matches, messages and your
+							name will be erased.
+						</p>
+						<button
+							type="button"
+							class="secondary"
+							onClick={() => setAsking(false)}
+						>
+							Keep them
+						</button>
+						<button type="button" class="primary" onClick={onReset}>
+							Yes, reset
+						</button>
+					</div>
+				) : (
+					<button
+						ref={reset}
+						type="button"
+						class="secondary"
+						onClick={() => setAsking(true)}
+					>
 						Reset demo
 					</button>
-				</>
-			)}
+				))}
 		</main>
 	);
 }
