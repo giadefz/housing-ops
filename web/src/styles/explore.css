@@ -437,11 +437,6 @@
 	--tint: #e9d5ff;
 }
 
-/* Stamps share their names with the buttons: keep their own colours. */
-.stamp.pass {
-	--ink: inherit;
-}
-
 .done {
 	position: absolute;
 	inset: 0;

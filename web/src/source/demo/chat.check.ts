@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DemoSource, STORAGE_KEY } from "./DemoSource";
+import { DemoSource } from "./DemoSource";
 import { DEMO_HOMES } from "./homes";
 import { replyTo } from "./sofia";
+import { STORAGE_KEY } from "./store";
 
 /** Longer than Sofia ever takes. */
 const LATER = 10_000;

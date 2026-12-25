@@ -11,7 +11,6 @@
 	font-weight: 800;
 }
 
-.empty,
 .about {
 	color: var(--muted);
 	font-size: 15px;
@@ -63,15 +62,9 @@
 	font-size: 15px;
 }
 
-.text span,
-.text em {
+.text span {
 	color: var(--muted);
 	font-size: 13px;
-}
-
-.fav {
-	flex: none;
-	color: #2f7de8;
 }
 
 .profile {

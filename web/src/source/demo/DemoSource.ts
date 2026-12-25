@@ -26,7 +26,6 @@ import {
 	type Store,
 } from "./store";
 
-export { STORAGE_KEY } from "./store";
 /** How long Sofia takes to look at a home. */
 export const PARTNER_DELAY = 2500;
 
