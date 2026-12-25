@@ -13,12 +13,12 @@ const ARMED_AFTER = 450;
 export function MatchScreen({
 	match,
 	me,
-	onInfo,
+	onChat,
 	onClose,
 }: {
 	match: Match;
 	me: Me;
-	onInfo: () => void;
+	onChat: () => void;
 	onClose: () => void;
 }) {
 	const shownAt = useRef(performance.now());
@@ -39,7 +39,7 @@ export function MatchScreen({
 				<h2>CASA MATCH! 🏠❤️🎉</h2>
 				<p class="both">You both liked this home!</p>
 				<div class="pair">
-					<Avatar name={me.name} size={96} />
+					<Avatar name={me.name} size={96} mine />
 					<span class="link">
 						<HeartIcon size={26} />
 					</span>
@@ -62,8 +62,8 @@ export function MatchScreen({
 				</figcaption>
 			</figure>
 			<div class="match-actions">
-				<button type="button" class="primary" onClick={armed(onInfo)}>
-					Home info
+				<button type="button" class="primary" onClick={armed(onChat)}>
+					Open chat & home info 💬
 				</button>
 				<button
 					type="button"

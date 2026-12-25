@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { placeLabel, priceLabel, titleOf } from "./model/format";
-import type { Deck, DeckCard, Home, Match, Me } from "./model/types";
+import type { Deck, DeckCard, Home, Match, Me, Stats } from "./model/types";
+import { ChatList } from "./screens/ChatList";
+import { Conversation } from "./screens/Conversation";
 import { DetailsSheet } from "./screens/DetailsSheet";
 import { Explore, type Leaving } from "./screens/Explore";
-import { MatchList } from "./screens/MatchList";
+import { MatchGrid } from "./screens/MatchGrid";
 import { MatchScreen } from "./screens/MatchScreen";
 import { NavBar, type Tab } from "./screens/NavBar";
 import { Profile } from "./screens/Profile";
@@ -37,7 +39,11 @@ export function App({
 	const [me, setMe] = useState<Me>();
 	const [deck, setDeck] = useState<Deck>();
 	const [matches, setMatches] = useState<Match[]>([]);
+	const [conversations, setConversations] = useState<Match[]>([]);
+	const [stats, setStats] = useState<Stats>();
 	const [tab, setTab] = useState<Tab>("explore");
+	/** The conversation on screen. */
+	const [talking, setTalking] = useState<string | null>(null);
 	const [sheet, setSheet] = useState<DeckCard | null>(null);
 	const [celebrating, setCelebrating] = useState<Match | null>(null);
 	const [leaving, setLeaving] = useState<Leaving[]>([]);
@@ -60,6 +66,10 @@ export function App({
 	const quietUntil = useRef(0);
 	const partnerName = useRef("");
 	partnerName.current = me?.partner?.name ?? "";
+	const talkingNow = useRef(talking);
+	talkingNow.current = talking;
+	/** Messages already noticed, so that only later ones are announced. */
+	const heard = useRef<Set<string>>(undefined);
 
 	const show = useCallback((next: Deck) => {
 		shown.current = next;
@@ -69,11 +79,15 @@ export function App({
 
 	const refresh = useCallback(async () => {
 		const turn = ++latestRefresh.current;
-		const [next, found] = await Promise.all([
+		const [next, found, talks, numbers, who] = await Promise.all([
 			source.deck(),
 			source.matches(),
+			source.conversations(),
+			source.stats(),
+			source.me(),
 		]);
 		if (turn !== latestRefresh.current) return;
+		partnerName.current = who.partner?.name ?? "";
 
 		const cards = next.cards.filter(
 			(c) => !inFlight.current.has(c.home.id),
@@ -94,12 +108,29 @@ export function App({
 			setNotice(text);
 		}
 
+		// A message that arrives while I am looking elsewhere.
+		for (const { id, last } of talks) {
+			if (!last || heard.current?.has(last.id)) continue;
+			if (heard.current && last.from === "partner") {
+				if (id === talkingNow.current) continue;
+				const text = `${partnerName.current}: ${last.text}`;
+				setToast({ text, key: newKey() });
+				setNotice(text);
+			}
+		}
+		heard.current = new Set([
+			...(heard.current ?? []),
+			...talks.flatMap((t) => t.last?.id ?? []),
+		]);
+
 		show({ ...next, cards });
 		setMatches(found);
+		setConversations(talks);
+		setStats(numbers);
+		setMe(who);
 	}, [source, show]);
 
 	useEffect(() => {
-		void source.me().then(setMe);
 		void refresh();
 		return source.subscribe(() => void refresh());
 	}, [source, refresh]);
@@ -195,6 +226,26 @@ export function App({
 		if (back) setNotice(`Vote removed. Back to ${titleOf(back.home)}.`);
 	}, [source, refresh]);
 
+	const talk = conversations.find((c) => c.id === talking);
+
+	// What is on screen counts as read.
+	const toRead = !!talk && (talk.unread > 0 || !talk.opened);
+	useEffect(() => {
+		if (talking && toRead)
+			void source.read(talking, newKey()).then(refresh);
+	}, [talking, toRead, talk?.last?.id, source, refresh]);
+
+	const closeTalk = useCallback(() => {
+		const id = talkingNow.current;
+		setTalking(null);
+		// Back on the row the conversation was opened from.
+		requestAnimationFrame(() =>
+			document
+				.querySelector<HTMLElement>(`.shell [data-thread="${id}"]`)
+				?.focus(),
+		);
+	}, []);
+
 	const openHome = useCallback(
 		async (home: Home) => {
 			const card = await source.home(home.id);
@@ -208,6 +259,8 @@ export function App({
 				await onReset();
 				pinned.current = undefined;
 				sentSeen.current = undefined;
+				heard.current = undefined;
+				setTalking(null);
 				setLeaving([]);
 				setReturned(null);
 				setToast(undefined);
@@ -221,12 +274,12 @@ export function App({
 
 	return (
 		<div class="app">
-			<div class="shell" inert={modal}>
+			<div class="shell" inert={modal || !!talk}>
 				<header>
 					<Logo size={34} />
 					<h1>CasaMatch</h1>
 				</header>
-				{me && deck && (
+				{me && deck && stats && (
 					<>
 						{tab === "explore" && (
 							<Explore
@@ -234,7 +287,7 @@ export function App({
 								deck={deck}
 								leaving={leaving}
 								returned={returned}
-								blocked={modal}
+								blocked={modal || !!talk}
 								matchCount={matches.length}
 								onVote={vote}
 								onPress={(action, at) =>
@@ -248,18 +301,18 @@ export function App({
 							/>
 						)}
 						{tab === "matches" && (
-							<MatchList
-								heading="Matches"
+							<MatchGrid
 								matches={matches}
-								onOpen={openHome}
+								partner={me.partner?.name ?? ""}
+								onOpen={setTalking}
+								onExplore={() => setTab("explore")}
 							/>
 						)}
 						{tab === "chat" && (
-							<MatchList
-								heading="Chat"
-								matches={matches}
-								preview="No messages yet"
-								onOpen={openHome}
+							<ChatList
+								conversations={conversations}
+								onOpen={setTalking}
+								onExplore={() => setTab("explore")}
 							/>
 						)}
 						{tab === "profile" && (
@@ -268,11 +321,29 @@ export function App({
 						<NavBar
 							tab={tab}
 							matches={matches.length}
+							fresh={matches.some((m) => !m.opened)}
+							unread={conversations.reduce(
+								(sum, c) => sum + c.unread,
+								0,
+							)}
 							onTab={setTab}
 						/>
 					</>
 				)}
 			</div>
+			{talk && me && (
+				<Conversation
+					key={talk.id}
+					source={source}
+					match={talk}
+					me={me}
+					blocked={modal}
+					newKey={newKey}
+					onChanged={refresh}
+					onDetails={() => void openHome(talk.home)}
+					onClose={closeTalk}
+				/>
+			)}
 			<span class="demo">Demo</span>
 			{toast && (
 				<p key={toast.key} class="toast" aria-hidden="true">
@@ -290,10 +361,10 @@ export function App({
 				<MatchScreen
 					match={celebrating}
 					me={me}
-					onInfo={() => {
-						const { home } = celebrating;
+					onChat={() => {
 						setCelebrating(null);
-						void openHome(home);
+						// The same read brought the match and its conversation.
+						setTalking(celebrating.id);
 					}}
 					onClose={() => setCelebrating(null)}
 				/>

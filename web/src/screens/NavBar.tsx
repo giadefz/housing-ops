@@ -5,10 +5,15 @@ export type Tab = "explore" | "matches" | "chat" | "profile";
 export function NavBar({
 	tab,
 	matches,
+	fresh,
+	unread,
 	onTab,
 }: {
 	tab: Tab;
 	matches: number;
+	/** At least one match has never been opened. */
+	fresh: boolean;
+	unread: number;
 	onTab: (tab: Tab) => void;
 }) {
 	const items = [
@@ -17,8 +22,17 @@ export function NavBar({
 			id: "matches",
 			label: `Matches (${matches})`,
 			icon: <HeartIcon outline />,
+			dot: fresh,
+			said: fresh && "new matches",
 		},
-		{ id: "chat", label: `Chat (${matches})`, icon: <ChatIcon /> },
+		{
+			id: "chat",
+			label: unread ? `Chat (${unread})` : "Chat",
+			icon: <ChatIcon />,
+			said:
+				unread > 0 &&
+				`${unread} unread message${unread > 1 ? "s" : ""}`,
+		},
 		{ id: "profile", label: "Profile", icon: <UserIcon /> },
 	] as const;
 	return (
@@ -32,6 +46,12 @@ export function NavBar({
 				>
 					{item.icon}
 					<span>{item.label}</span>
+					{"dot" in item && item.dot && (
+						<span class="dot" aria-hidden="true" />
+					)}
+					{"said" in item && item.said && (
+						<span class="sr-only">, {item.said}</span>
+					)}
 				</button>
 			))}
 		</nav>

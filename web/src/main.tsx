@@ -5,6 +5,7 @@ import "./styles/base.css";
 import "./styles/explore.css";
 import "./styles/overlays.css";
 import "./styles/pages.css";
+import "./styles/chat.css";
 
 function localStore(): Storage | undefined {
 	try {

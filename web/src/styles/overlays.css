@@ -11,7 +11,10 @@
 	color: #fff;
 	font-size: 14px;
 	font-weight: 700;
+	overflow: hidden;
 	text-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	transform: translateX(-50%);
 	animation: toast 2.6s both;
 	pointer-events: none;

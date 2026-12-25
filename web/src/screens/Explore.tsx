@@ -107,7 +107,7 @@ export function Explore(props: Props) {
 				<div class="paired">
 					<p>
 						<span class="faces">
-							<Avatar name={me.name} size={24} />
+							<Avatar name={me.name} size={24} mine />
 							<Avatar name={partner} size={24} />
 						</span>
 						Paired with {partner} ❤️

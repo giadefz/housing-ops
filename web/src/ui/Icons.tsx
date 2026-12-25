@@ -82,6 +82,21 @@ export const CloseIcon = ({ size }: Props) => (
 		<path d="M6 6l12 12M18 6L6 18" />
 	</Icon>
 );
+export const BackIcon = ({ size }: Props) => (
+	<Icon size={size}>
+		<path d="M15 5l-7 7 7 7" stroke-width="2.6" />
+	</Icon>
+);
+export const ChevronIcon = ({ size }: Props) => (
+	<Icon size={size}>
+		<path d="M6 9l6 6 6-6" />
+	</Icon>
+);
+export const SendIcon = ({ size }: Props) => (
+	<Icon size={size}>
+		<path d="M4 4l17 8-17 8 3-8zM7 12h7" fill="none" />
+	</Icon>
+);
 export const ExternalIcon = ({ size }: Props) => (
 	<Icon size={size}>
 		<path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5" />

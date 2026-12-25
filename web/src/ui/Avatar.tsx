@@ -1,6 +1,16 @@
 /** Drawn faces: the demo shows no real person. Unknown names get their initial. */
-export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
-	const face = name === "Sofia" || name === "Luca" ? name : undefined;
+export function Avatar({
+	name,
+	size = 28,
+	mine = false,
+}: {
+	name: string;
+	size?: number;
+	/** My own picture: the drawing belongs to "Luca" only. */
+	mine?: boolean;
+}) {
+	const drawn = mine ? "Luca" : "Sofia";
+	const face = name === drawn ? drawn : undefined;
 	return (
 		<svg
 			class="avatar"
@@ -23,7 +33,7 @@ export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
 						font-weight="700"
 						fill="#fff"
 					>
-						{name.charAt(0)}
+						{[...name][0]?.toUpperCase()}
 					</text>
 				</>
 			)}
