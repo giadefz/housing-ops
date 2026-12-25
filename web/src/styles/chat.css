@@ -369,3 +369,35 @@ nav .dot {
 	border-radius: 50%;
 	background: var(--coral);
 }
+
+/* A sideways phone has width to spare, not height: the home goes beside the talk. */
+@media (max-height: 500px) and (orientation: landscape) {
+	.talk:not(.short) {
+		display: grid;
+		grid-template: auto auto 1fr auto / 2fr 3fr;
+	}
+
+	.talk-bar {
+		grid-column: 1 / -1;
+	}
+
+	.talk-about {
+		grid-area: 3 / 1 / 5;
+		align-self: start;
+		max-height: calc(100% - 8px);
+		overflow-y: auto;
+	}
+
+	.log {
+		grid-area: 2 / 2 / 4;
+	}
+
+	.composer,
+	.gone {
+		grid-area: 4 / 2;
+	}
+
+	.composer textarea {
+		max-height: 70px;
+	}
+}
