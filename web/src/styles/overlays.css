@@ -276,6 +276,8 @@
 }
 
 .names {
+	max-width: 100%;
+	overflow-wrap: anywhere;
 	font-size: 22px;
 	font-weight: 800;
 }

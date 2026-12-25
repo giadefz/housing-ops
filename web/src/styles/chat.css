@@ -256,8 +256,8 @@
 	flex: 1;
 	min-width: 0;
 	/* Four lines, then it scrolls. */
-	max-height: 113px;
-	padding: 11px 16px;
+	max-height: 115px;
+	padding: 12px 16px;
 	border: 1.5px solid #cbd5e1;
 	border-radius: 24px;
 	/* Under 16 px iPhone zooms the page on focus. */

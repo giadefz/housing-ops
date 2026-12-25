@@ -42,15 +42,18 @@ export function NavBar({
 					key={item.id}
 					type="button"
 					aria-current={tab === item.id ? "page" : undefined}
+					// What the badge says, spoken after the name of the section.
+					aria-label={
+						"said" in item && item.said
+							? `${item.label}, ${item.said}`
+							: undefined
+					}
 					onClick={() => onTab(item.id)}
 				>
 					{item.icon}
 					<span>{item.label}</span>
 					{"dot" in item && item.dot && (
 						<span class="dot" aria-hidden="true" />
-					)}
-					{"said" in item && item.said && (
-						<span class="sr-only">, {item.said}</span>
 					)}
 				</button>
 			))}
