@@ -46,7 +46,7 @@ export function Profile({
 
 	return (
 		<main class="page profile">
-			<h2>Profile</h2>
+			<h2 tabIndex={-1}>Profile</h2>
 			<ul class="people">
 				{people.map((person) => (
 					<li key={person.role}>

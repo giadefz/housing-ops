@@ -51,7 +51,7 @@ export function ChatList({
 	const closed = conversations.filter((c) => !c.inCommon);
 	return (
 		<main class="page">
-			<h2>Chat</h2>
+			<h2 tabIndex={-1}>Chat</h2>
 			{conversations.length === 0 && (
 				<Empty
 					title="No chats yet"

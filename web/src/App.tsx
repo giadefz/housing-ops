@@ -14,6 +14,7 @@ import type { Action } from "./ui/HomeCard";
 import { Logo } from "./ui/Logo";
 import { partnerText } from "./ui/PartnerStrip";
 import { useBackLayers } from "./ui/useBackLayers";
+import { useKeptFocus } from "./ui/useKeptFocus";
 import { useReducedMotion } from "./ui/useReducedMotion";
 
 /** A second press this soon is a double tap, not a second vote. */
@@ -56,6 +57,7 @@ export function App({
 	const [notice, setNotice] = useState("");
 	const [toast, setToast] = useState<{ text: string; key: string }>();
 	const reducedMotion = useReducedMotion();
+	useKeptFocus();
 
 	const shown = useRef<Deck>(undefined);
 	/** The card that must stay on top whatever arrives. */

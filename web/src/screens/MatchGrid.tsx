@@ -30,7 +30,7 @@ export function MatchGrid({
 }) {
 	return (
 		<main class="page">
-			<h2>Matches</h2>
+			<h2 tabIndex={-1}>Matches</h2>
 			{matches.length === 0 && (
 				<Empty
 					title="No matches yet"
