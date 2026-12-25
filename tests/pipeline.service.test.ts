@@ -140,6 +140,20 @@ describe("built-in filters", () => {
 			).outcome,
 		).toBe("skip");
 	});
+	it("location: a numbered area does not match a longer number", () => {
+		const outcomes = ["Dublin 1", "Dublin 15", "Dublin 15, Dublin 1"].map(
+			(district) =>
+				locationFilter.evaluate(
+					input({
+						dwelling: dwelling({
+							address: { freeText: `5 Main Street, ${district}` },
+						}),
+						profile: profile({ areas: ["Dublin 1"] }),
+					}),
+				).outcome,
+		);
+		expect(outcomes).toEqual(["pass", "fail", "pass"]);
+	});
 	it("location: passes on a matching area, fails otherwise", () => {
 		expect(locationFilter.evaluate(input()).outcome).toBe("pass");
 		expect(

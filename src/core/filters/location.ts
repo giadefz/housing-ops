@@ -11,7 +11,7 @@ export const locationFilter: FilterPort = {
 		if (address.length === 0)
 			return { outcome: "skip", reason: "address unknown" };
 		const matched = profile.areas.some((area) =>
-			address.includes(normalizeText(area)),
+			namesArea(address, normalizeText(area)),
 		);
 		if (matched) return { outcome: "pass" };
 		return {
@@ -20,3 +20,12 @@ export const locationFilter: FilterPort = {
 		};
 	},
 };
+
+/** Finds the area anywhere in the address. An area ending in a digit must end there: "Dublin 1" is not "Dublin 15". */
+function namesArea(address: string, area: string): boolean {
+	if (!/\d$/.test(area)) return address.includes(area);
+	return address
+		.split(area)
+		.slice(1)
+		.some((rest) => !/^\d/.test(rest));
+}
