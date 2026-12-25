@@ -3,7 +3,15 @@ import { normalizeText } from "../../core/text.js";
 import type { Address, LayoutType } from "../../core/domain/dwelling.js";
 import type { CountryPack } from "../../core/domain/country-pack.js";
 
-const berRatings = ["A", "B", "C", "D", "E", "F", "G"] as const;
+/** The BER scale (A1 to G), plus the bare letters for sources that drop the sub-grade. */
+const berRatings = [
+	...["A", "A1", "A2", "A3"],
+	...["B", "B1", "B2", "B3"],
+	...["C", "C1", "C2", "C3"],
+	...["D", "D1", "D2"],
+	...["E", "E1", "E2"],
+	...["F", "G"],
+] as const;
 
 const irishAttributes = z
 	.object({
