@@ -37,7 +37,9 @@ function normalizeIrishAddress(
 	address: Address,
 	attributes: Record<string, unknown>,
 ): string {
-	const street = normalizeText(address.freeText.replace(/[^a-z0-9 ]/gi, " "));
+	const street = normalizeText(
+		normalizeText(address.freeText).replace(/[^a-z0-9 ]/g, " "),
+	);
 	const eircode = attributes["eircode"];
 	const code =
 		typeof eircode === "string"

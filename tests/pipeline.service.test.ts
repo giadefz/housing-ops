@@ -148,6 +148,24 @@ describe("built-in filters", () => {
 			).outcome,
 		).toBe("fail");
 	});
+	it("location: matches an area whatever its accents", () => {
+		const accented = dwelling({
+			address: { freeText: "3 Marine Road, Dún Laoghaire, Co. Dublin" },
+		});
+		const plain = dwelling({
+			address: { freeText: "3 Marine Road, Dun Laoghaire, Co. Dublin" },
+		});
+		for (const place of [accented, plain])
+			for (const area of ["Dun Laoghaire", "Dún Laoghaire"])
+				expect(
+					locationFilter.evaluate(
+						input({
+							dwelling: place,
+							profile: profile({ areas: [area] }),
+						}),
+					).outcome,
+				).toBe("pass");
+	});
 	it("type: passes when the layout is allowed, fails otherwise", () => {
 		expect(
 			typeFilter.evaluate(
