@@ -53,6 +53,14 @@ export function Explore(props: Props) {
 	const latest = useRef(props);
 	latest.current = props;
 
+	// When the deck runs out the focus goes where the next step is.
+	const onward = useRef<HTMLButtonElement>(null);
+	const over = !top;
+	useEffect(() => {
+		if (over && !blocked)
+			requestAnimationFrame(() => onward.current?.focus());
+	}, [over, blocked]);
+
 	useSwipe(stack, {
 		onSwipe: (choice: Choice) => props.onVote(choice),
 		onDragging: props.onDragging,
@@ -119,6 +127,7 @@ export function Explore(props: Props) {
 									: `You and ${partner} have ${props.matchCount} homes in common.`}
 						</p>
 						<button
+							ref={onward}
 							type="button"
 							class="primary"
 							onClick={props.onMatches}

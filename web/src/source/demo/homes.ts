@@ -44,7 +44,7 @@ type Facts = Omit<
 // Newest first. All homes are invented: no real listing, street number or person.
 const FACTS: Facts[] = [
 	{
-		title: "Three-room flat with a liveable terrace",
+		title: "Three-room flat with a roomy terrace",
 		eur: 345000,
 		area: "Garbatella",
 		layout: "apartment",
