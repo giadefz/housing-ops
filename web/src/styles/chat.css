@@ -237,7 +237,8 @@
 .viewing {
 	display: flex;
 	align-items: center;
-	width: max-content;
+	width: fit-content;
+	max-width: 100%;
 	min-height: 48px;
 	margin: 0 0 8px auto;
 	padding: 0 16px;
