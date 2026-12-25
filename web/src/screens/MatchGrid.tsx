@@ -51,7 +51,7 @@ export function MatchGrid({
 								onClick={() => onOpen(id)}
 							>
 								<span class="shot">
-									<Picture photo={home.photos[0]!} />
+									<Picture photo={home.photos[0]!} alt="" />
 									{label && (
 										<span
 											class={

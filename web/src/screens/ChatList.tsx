@@ -23,7 +23,7 @@ export function ChatList({
 						onClick={() => onOpen(id)}
 					>
 						<span class="thumb">
-							<Picture photo={home.photos[0]!} />
+							<Picture photo={home.photos[0]!} alt="" />
 						</span>
 						<span class="text">
 							<strong>{titleOf(home)}</strong>
