@@ -573,3 +573,9 @@ nav button:focus-visible {
 		align-self: center;
 	}
 }
+
+@media (max-width: 340px) {
+	.actions {
+		gap: 6px;
+	}
+}
