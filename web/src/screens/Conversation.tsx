@@ -119,10 +119,8 @@ export function Conversation(props: Props) {
 					<Picture photo={home.photos[0]!} />
 				</button>
 				<p>
-					<strong>
-						{title} {"•\u00a0"}
-						{priceLabel(home.price)}
-					</strong>
+					<strong>{title}</strong>
+					<b>{priceLabel(home.price)}</b>
 					<span>{specsOf(home)}</span>
 				</p>
 			</div>

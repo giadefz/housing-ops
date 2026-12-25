@@ -83,6 +83,10 @@
 	line-clamp: 2;
 }
 
+.talk-home b {
+	font-size: 14px;
+}
+
 .talk-home strong {
 	font-size: 14px;
 	line-height: 1.3;
