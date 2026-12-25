@@ -1,0 +1,199 @@
+import type { RefObject } from "preact";
+import { useEffect, useRef } from "preact/hooks";
+import type { Choice } from "../model/types";
+
+/** Gestures born this close to the side of the screen belong to the phone. */
+const EDGE = 24;
+/** Movement under this is still a tap. */
+const SLOP = 8;
+/** Pixels per millisecond that make a flick count on its own. */
+const FLICK = 0.6;
+const FLICK_MIN = 48;
+
+interface Drag {
+	id: number;
+	card: HTMLElement;
+	x: number;
+	y: number;
+	moved: boolean;
+	cancelled: boolean;
+	fromEdge: boolean;
+	trail: { t: number; x: number; y: number }[];
+}
+
+interface Options {
+	onSwipe: (choice: Choice) => void;
+	onDragging: (dragging: boolean) => void;
+}
+
+function paint(card: HTMLElement, dx: number, dy: number): void {
+	const width = card.offsetWidth;
+	const down = dy > 0 ? dy * 0.25 : dy;
+	const up = Math.abs(dy) > Math.abs(dx) ? -dy : 0;
+	const reach = width / 3;
+	const clamp = (v: number) => String(Math.min(1, Math.max(0, v / reach)));
+	card.style.setProperty("--dx", `${dx}px`);
+	card.style.setProperty("--dy", `${down}px`);
+	card.style.setProperty("--turn", `${(dx / width) * 12}deg`);
+	card.style.setProperty("--like", up > 0 ? "0" : clamp(dx));
+	card.style.setProperty("--pass", up > 0 ? "0" : clamp(-dx));
+	card.style.setProperty("--favourite", clamp(up));
+}
+
+function release(card: HTMLElement): void {
+	card.classList.remove("dragging");
+	card.removeAttribute("style");
+}
+
+/** Which vote the finger asked for when it lifted, if any. */
+function verdict(drag: Drag, x: number, y: number, t: number): Choice | null {
+	const dx = x - drag.x;
+	const dy = y - drag.y;
+	const recent = drag.trail.find((p) => t - p.t <= 100);
+	const span = recent ? Math.max(16, t - recent.t) : 1;
+	const vx = recent ? (x - recent.x) / span : 0;
+	const vy = recent ? (y - recent.y) / span : 0;
+	const reach = drag.card.offsetWidth / 3;
+	if (Math.abs(dx) >= Math.abs(dy)) {
+		const flicked =
+			Math.abs(vx) > FLICK &&
+			Math.abs(dx) > FLICK_MIN &&
+			Math.sign(vx) === Math.sign(dx);
+		if (Math.abs(dx) <= reach && !flicked) return null;
+		return dx > 0 ? "like" : "pass";
+	}
+	if (dy >= 0) return null;
+	const flicked = vy < -FLICK && -dy > FLICK_MIN;
+	return -dy > reach || flicked ? "favourite" : null;
+}
+
+/** Drags the top card by changing its style only, so nothing is redrawn while the finger moves. */
+export function useSwipe(
+	stack: RefObject<HTMLElement | null>,
+	options: Options,
+): void {
+	const latest = useRef(options);
+	latest.current = options;
+
+	useEffect(() => {
+		const root = stack.current;
+		if (!root) return;
+		let drag: Drag | null = null;
+		let quietUntil = 0;
+
+		const cancel = () => {
+			if (!drag || drag.cancelled) return;
+			drag.cancelled = true;
+			release(drag.card);
+		};
+
+		const finish = () => {
+			drag = null;
+			window.removeEventListener("pointermove", move);
+			window.removeEventListener("pointerup", up);
+			window.removeEventListener("pointercancel", abort);
+			window.removeEventListener("pointerdown", second, true);
+			latest.current.onDragging(false);
+		};
+
+		const move = (event: PointerEvent) => {
+			if (!drag || drag.cancelled || event.pointerId !== drag.id) return;
+			const dx = event.clientX - drag.x;
+			const dy = event.clientY - drag.y;
+			if (!drag.moved) {
+				if (Math.hypot(dx, dy) < SLOP) return;
+				drag.moved = true;
+				if (!drag.fromEdge) {
+					drag.card.classList.add("dragging");
+					drag.card.setPointerCapture(event.pointerId);
+				}
+			}
+			drag.trail.push({
+				t: event.timeStamp,
+				x: event.clientX,
+				y: event.clientY,
+			});
+			if (drag.trail.length > 24) drag.trail.shift();
+			if (!drag.fromEdge) paint(drag.card, dx, dy);
+		};
+
+		const up = (event: PointerEvent) => {
+			if (!drag || event.pointerId !== drag.id) return;
+			const ended = drag;
+			// A drag or a cancelled gesture must not also count as a tap.
+			if (ended.moved || ended.cancelled)
+				quietUntil = performance.now() + 300;
+			const choice =
+				ended.moved && !ended.cancelled && !ended.fromEdge
+					? verdict(
+							ended,
+							event.clientX,
+							event.clientY,
+							event.timeStamp,
+						)
+					: null;
+			finish();
+			if (choice) {
+				ended.card.classList.remove("dragging");
+				latest.current.onSwipe(choice);
+			} else if (ended.moved) release(ended.card);
+		};
+
+		const abort = (event: PointerEvent) => {
+			if (!drag || event.pointerId !== drag.id) return;
+			cancel();
+			finish();
+		};
+
+		const second = (event: PointerEvent) => {
+			if (drag && event.pointerId !== drag.id) cancel();
+		};
+
+		const down = (event: PointerEvent) => {
+			if (drag || !event.isPrimary || event.button !== 0) return;
+			const card = (event.target as Element).closest<HTMLElement>(
+				".card.top",
+			);
+			if (!card) return;
+			drag = {
+				id: event.pointerId,
+				card,
+				x: event.clientX,
+				y: event.clientY,
+				moved: false,
+				cancelled: false,
+				fromEdge:
+					event.clientX < EDGE ||
+					event.clientX > window.innerWidth - EDGE,
+				trail: [
+					{
+						t: event.timeStamp,
+						x: event.clientX,
+						y: event.clientY,
+					},
+				],
+			};
+			window.addEventListener("pointermove", move);
+			window.addEventListener("pointerup", up);
+			window.addEventListener("pointercancel", abort);
+			window.addEventListener("pointerdown", second, true);
+			latest.current.onDragging(true);
+		};
+
+		const swallow = (event: MouseEvent) => {
+			// Clicks made with the keyboard have no detail and always pass.
+			if (event.detail > 0 && performance.now() < quietUntil) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
+		};
+
+		root.addEventListener("pointerdown", down);
+		root.addEventListener("click", swallow, true);
+		return () => {
+			if (drag) finish();
+			root.removeEventListener("pointerdown", down);
+			root.removeEventListener("click", swallow, true);
+		};
+	}, [stack]);
+}

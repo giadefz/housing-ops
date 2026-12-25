@@ -18,8 +18,10 @@ function firstLoadBudget(limit: number): Plugin {
 				file.imports.forEach(follow);
 			};
 			for (const file of Object.values(bundle)) {
-				if (file.type === "chunk" && file.isEntry) follow(file.fileName);
-				if (file.fileName.endsWith(".css")) firstLoad.add(file.fileName);
+				if (file.type === "chunk" && file.isEntry)
+					follow(file.fileName);
+				if (file.fileName.endsWith(".css"))
+					firstLoad.add(file.fileName);
 			}
 
 			let total = 0;
