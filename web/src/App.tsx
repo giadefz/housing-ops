@@ -13,6 +13,7 @@ import type { HomeSource } from "./source/HomeSource";
 import type { Action } from "./ui/HomeCard";
 import { Logo } from "./ui/Logo";
 import { partnerText } from "./ui/PartnerStrip";
+import { useBackLayers } from "./ui/useBackLayers";
 import { useReducedMotion } from "./ui/useReducedMotion";
 
 /** A second press this soon is a double tap, not a second vote. */
@@ -245,6 +246,16 @@ export function App({
 				?.focus(),
 		);
 	}, []);
+
+	// Bottom to top: the phone's "back" closes from the top.
+	const layers = [
+		talk && closeTalk,
+		sheet && (() => setSheet(null)),
+		celebrating && (() => setCelebrating(null)),
+	].filter((close) => !!close);
+	useBackLayers(layers.length, (keep) =>
+		layers.slice(keep).forEach((close) => close()),
+	);
 
 	const openHome = useCallback(
 		async (home: Home) => {
