@@ -40,7 +40,7 @@ const TOPICS: Topic[] = [
 		lines: ({ bathrooms: n }) =>
 			n
 				? n > 1
-					? [`${n} bathrooms, no queue in the morning 🙌`]
+					? [`${n} bathrooms! Mornings just got much easier 🙌`]
 					: [
 							"Just the one bathroom. We can take turns, you go second 😄",
 						]
