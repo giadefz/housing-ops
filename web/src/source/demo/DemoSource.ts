@@ -29,10 +29,10 @@ import {
 /** How long Sofia takes to look at a home. */
 export const PARTNER_DELAY = 2500;
 
-/** The saved text, or undefined when storage cannot be read. */
+/** The saved text, or undefined when there is no storage or it cannot be read. */
 function stored(store: Store | undefined): string | null | undefined {
 	try {
-		return store?.getItem(STORAGE_KEY) ?? null;
+		return store?.getItem(STORAGE_KEY);
 	} catch {
 		return undefined;
 	}

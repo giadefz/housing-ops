@@ -85,17 +85,18 @@ it("keeps votes across a reload, and a reset forgets them", async () => {
 	expect((await new DemoSource(store).deck()).cards).toHaveLength(ids.length);
 });
 
-it("works when storage throws", async () => {
-	const fail = () => {
-		throw new Error("blocked");
-	};
-	const source = new DemoSource({
-		getItem: fail,
-		setItem: fail,
-		removeItem: fail,
-	});
+const fail = () => {
+	throw new Error("blocked");
+};
+it.each([
+	["is missing", undefined],
+	["throws", { getItem: fail, setItem: fail, removeItem: fail }],
+])("goes on in memory when storage %s", async (_, store) => {
+	const source = new DemoSource(store);
 	await source.vote("h01", "like", "k1");
+	await source.vote("h02", "pass", "k2");
 	expect(await source.matches()).toHaveLength(1);
+	expect((await source.deck()).cards).toHaveLength(ids.length - 2);
 });
 
 it("keeps what both of two open tabs did, and never reuses a number", async () => {
