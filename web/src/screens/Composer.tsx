@@ -65,9 +65,8 @@ export function Composer({
 			)}
 			{left <= WARN && (
 				<p class={left < 0 ? "counter over" : "counter"} id="left">
-					{left < 0
-						? `${-left} characters too many`
-						: `${left} characters left`}
+					{Math.abs(left)} character{Math.abs(left) !== 1 && "s"}{" "}
+					{left < 0 ? "too many" : "left"}
 				</p>
 			)}
 			<form
