@@ -81,10 +81,16 @@ export function Profile({
 				<input
 					id="my-name"
 					value={name}
-					maxLength={NAME_MAX}
 					autocomplete="off"
 					enterkeyhint="done"
-					onInput={(e) => setName(e.currentTarget.value)}
+					// Not maxLength: it counts an emoji as two characters or more.
+					onInput={({ currentTarget: field }) => {
+						const cut = [...field.value]
+							.slice(0, NAME_MAX)
+							.join("");
+						if (cut !== field.value) field.value = cut;
+						setName(cut);
+					}}
 				/>
 				<button
 					type="submit"
