@@ -22,7 +22,6 @@
 }
 
 .talk-bar p,
-.talk-home span,
 .last {
 	overflow: hidden;
 	color: var(--muted);
@@ -63,12 +62,23 @@
 	gap: 2px;
 }
 
-.talk-home strong {
+.talk-home span {
+	color: var(--muted);
+	font-size: 13px;
+	line-height: 1.35;
+}
+
+/* Both wrap rather than lose their end on a narrow phone. */
+.talk-home strong,
+.talk-home span {
 	display: -webkit-box;
 	overflow: hidden;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
+}
+
+.talk-home strong {
 	font-size: 14px;
 	line-height: 1.3;
 }
@@ -292,7 +302,8 @@
 
 /* With the keyboard up only the talk stays. */
 .talk.short .talk-home,
-.talk.short .talk-about {
+.talk.short .talk-about,
+.talk.short .composer:has(textarea:not(:placeholder-shown)) .viewing {
 	display: none;
 }
 
