@@ -2,8 +2,8 @@ import { useEffect, useRef } from "preact/hooks";
 
 /**
  * When the control the keyboard was on goes away or is switched off, the focus would
- * fall to the page: it moves to something useful instead. A finger is left alone:
- * a touch forgets what was held.
+ * fall to the page: it moves to something useful instead. A touch forgets what was
+ * held, so a finger sees no ring.
  */
 export function useKeptFocus(): void {
 	const held = useRef<Element | null>(null);
