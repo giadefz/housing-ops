@@ -153,3 +153,29 @@ it("speaks of bathrooms only when the listing does", () => {
 	};
 	expect(replyTo(home, asked, new Set())).not.toMatch(/bath/i);
 });
+
+it("knows the other ways of asking to see a home", () => {
+	const home = DEMO_HOMES[1]!;
+	const reply = (text: string, id = "m") =>
+		replyTo(
+			home,
+			{ id, matchId: home.id, from: "me", text, sentAt: 0 },
+			new Set(),
+		);
+	const asked = reply("", "viewing:h");
+	for (const text of [
+		"Shall we go and see it?",
+		"Can we visit on Saturday?",
+		"Shall I book an appointment?",
+		"Let's go see!",
+		"I'd love to see this one",
+		"When can we see the place?",
+	])
+		expect(reply(text), text).toBe(asked);
+	for (const text of [
+		"I see it's far from work",
+		"Do you see yourself there?",
+		"Is there parking for visitors?",
+	])
+		expect(reply(text), text).not.toBe(asked);
+});

@@ -91,7 +91,8 @@ const TOPICS: Topic[] = [
 				: undefined,
 	},
 	{
-		word: /\bviewing/i,
+		// "See it" asks too, but not in "I see it's far".
+		word: /\b(viewing|visit(s|ing)?\b|appointment|go (and )?see\b|see (it\b(?!['’])|this one\b|the place\b))/i,
 		lines: () => [
 			"Yes, let's go and see it together! 🙌",
 			"I'm in for a viewing. I want to walk through it with you ❤️",
