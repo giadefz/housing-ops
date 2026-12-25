@@ -9,7 +9,7 @@ const SURE_LIKES = ["h01", "h09"];
 /** The home she sends with a boost, and after how many of my votes. */
 export const SENDS = { homeId: "h09", afterVotes: 2 };
 
-function hash(text: string): number {
+export function hash(text: string): number {
 	let h = 2166136261 ^ SEED;
 	for (const char of text) h = Math.imul(h ^ char.charCodeAt(0), 16777619);
 	h ^= h >>> 15;

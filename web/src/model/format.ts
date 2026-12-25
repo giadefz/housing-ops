@@ -39,7 +39,7 @@ export function titleOf(home: Home): string {
 	return `${name} in ${where}`;
 }
 
-function floorLabel(floor: number): string {
+export function floorLabel(floor: number): string {
 	if (floor === 0) return "Ground floor";
 	const rest = floor % 100;
 	const suffix =
@@ -51,6 +51,19 @@ function floorLabel(floor: number): string {
 
 const counted = (n: number, noun: string): string =>
 	`${n} ${noun}${n === 1 ? "" : "s"}`;
+
+const NUMBERS = ["", "One", "Two", "Three", "Four", "Five", "Six"];
+
+/** A few words for a header: "Three-room flat, Garbatella". */
+export function shortName(home: Home): string {
+	const kind =
+		home.layout === "apartment" ? "flat" : LAYOUT_NAMES[home.layout];
+	const rooms = home.layout === "studio" ? 0 : (home.rooms ?? 0);
+	const name = rooms
+		? `${NUMBERS[rooms] ?? rooms}-room ${kind}`
+		: kind.charAt(0).toUpperCase() + kind.slice(1);
+	return `${name}, ${home.area ?? home.locality}`;
+}
 
 /** The facts line. A missing size or room count is said, never shown as zero. */
 export function specsOf(home: Home): string {

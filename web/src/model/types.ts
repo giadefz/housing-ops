@@ -74,6 +74,21 @@ export interface Match {
 	announced: boolean;
 	/** Percentage of agreement, or null while there are too few homes in common. */
 	inTune: number | null;
+	/** False once a yes has turned into a no: the conversation is then read only. */
+	inCommon: boolean;
+	/** Born with the match: it never changes and is never used again. */
+	number: number;
+	/** True once the conversation has been opened. */
+	opened: boolean;
+	viewingRequested: boolean;
+	unread: number;
+	last?: Message;
+}
+
+export interface Stats {
+	seen: number;
+	inCommon: number;
+	inTune: number | null;
 }
 
 export interface Me {

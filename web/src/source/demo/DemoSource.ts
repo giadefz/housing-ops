@@ -1,3 +1,4 @@
+import { clean, MESSAGE_MAX, NAME_MAX } from "../../model/limits";
 import { agreement, deckOrder, matchState } from "../../model/rules";
 import type {
 	Choice,
@@ -8,56 +9,33 @@ import type {
 	Me,
 	Message,
 	PartnerSignal,
+	Stats,
 	Undone,
 } from "../../model/types";
 import type { HomeSource } from "../HomeSource";
 import { DEMO_HOMES } from "./homes";
 import { decide, SENDS, startingVotes } from "./partner";
+import { messagesOf, post, sofiaTasks } from "./chat";
+import { VIEWING_REQUEST } from "./sofia";
+import {
+	fresh,
+	KEPT_KEYS,
+	load,
+	STORAGE_KEY,
+	type Saved,
+	type Store,
+} from "./store";
 
-export const STORAGE_KEY = "casamatch.demo.v1";
+export { STORAGE_KEY } from "./store";
 /** How long Sofia takes to look at a home. */
 export const PARTNER_DELAY = 2500;
-const KEPT_KEYS = 200;
 
-type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-interface Saved {
-	/** My votes, oldest first. */
-	votes: { id: string; choice: Choice; boosted: boolean }[];
-	/** Votes Sofia cast while the demo was running. */
-	reactions: [string, Choice][];
-	/** Homes she sent me. */
-	sent: string[];
-	/** Current matches, oldest first. */
-	matched: string[];
-	announced: string[];
-	messages: Message[];
-	keys: string[];
-}
-
-const fresh = (): Saved => ({
-	votes: [],
-	reactions: [],
-	sent: [],
-	matched: [],
-	announced: [],
-	messages: [],
-	keys: [],
-});
-
-function load(store: Store | undefined): Saved {
+function stored(store: Store | undefined): string | null {
 	try {
-		const parsed: unknown = JSON.parse(
-			store?.getItem(STORAGE_KEY) ?? "null",
-		);
-		if (parsed && typeof parsed === "object") {
-			const saved = { ...fresh(), ...(parsed as Partial<Saved>) };
-			if (Object.values(saved).every(Array.isArray)) return saved;
-		}
+		return store?.getItem(STORAGE_KEY) ?? null;
 	} catch {
-		// Storage is blocked or damaged: start over, in memory.
+		return null;
 	}
-	return fresh();
 }
 
 /** The demo: invented homes and a simulated partner, all inside the browser. */
@@ -71,13 +49,20 @@ export class DemoSource implements HomeSource {
 		private readonly store?: Store,
 		private readonly homes: readonly Home[] = DEMO_HOMES,
 	) {
-		this.saved = load(store);
-		this.first = startingVotes(homes.map((h) => h.id));
+		const ids = homes.map((h) => h.id);
+		const raw = stored(store);
+		this.saved = load(raw, new Set(ids));
+		this.first = startingVotes(ids);
+		// Brings an older or damaged save up to date.
+		if (raw !== null) this.settle();
 		this.plan();
 	}
 
 	async me(): Promise<Me> {
-		return { name: "Luca", partner: { name: "Sofia" } };
+		return {
+			name: this.saved.name ?? "Luca",
+			partner: { name: "Sofia" },
+		};
 	}
 
 	async deck(): Promise<Deck> {
@@ -119,44 +104,77 @@ export class DemoSource implements HomeSource {
 	}
 
 	async matches(): Promise<Match[]> {
-		const mine = this.mine();
-		const theirs = this.theirs();
-		const inTune = agreement(mine, theirs);
 		return this.saved.matched
-			.map((id) => ({
-				id,
-				home: this.homes.find((h) => h.id === id)!,
-				mineFavourite: mine.get(id) === "favourite",
-				theirFavourite: theirs.get(id) === "favourite",
-				announced: this.saved.announced.includes(id),
-				inTune,
-			}))
+			.map((id) => this.match(id))
 			.reverse()
 			.sort((a, b) => Number(b.mineFavourite) - Number(a.mineFavourite));
+	}
+
+	async conversations(): Promise<Match[]> {
+		return this.saved.threads
+			.map(({ id, born }) => {
+				const match = this.match(id);
+				return { match, at: match.last?.sentAt ?? born };
+			})
+			.filter(({ match }) => match.inCommon || match.last)
+			.sort((a, b) => b.at - a.at || b.match.number - a.match.number)
+			.map(({ match }) => match);
 	}
 
 	async acknowledge(matchId: string, key: string): Promise<void> {
 		this.write(key, () => {
 			if (!this.saved.announced.includes(matchId))
 				this.saved.announced.push(matchId);
+			const thread = this.saved.threads.find((t) => t.id === matchId);
+			if (thread) thread.greet = true;
 		});
 	}
 
 	async messages(matchId: string): Promise<Message[]> {
-		return this.saved.messages.filter((m) => m.matchId === matchId);
+		return messagesOf(this.saved, matchId);
 	}
 
 	async send(matchId: string, text: string, key: string): Promise<Message> {
-		this.write(key, () => {
-			this.saved.messages.push({
-				id: key,
-				matchId,
-				from: "me",
-				text,
-				sentAt: Date.now(),
-			});
-		});
+		const kept = clean(text, MESSAGE_MAX);
+		if (!kept || !this.saved.matched.includes(matchId))
+			throw new Error("Message not sent");
+		this.write(key, () => post(this.saved, matchId, key, "me", kept));
 		return this.saved.messages.find((m) => m.id === key)!;
+	}
+
+	async read(matchId: string, key: string): Promise<void> {
+		this.write(key, () => {
+			const thread = this.saved.threads.find((t) => t.id === matchId);
+			if (thread) thread.seen = messagesOf(this.saved, matchId).length;
+		});
+	}
+
+	async requestViewing(matchId: string, key: string): Promise<void> {
+		this.write(key, () => {
+			// The id makes it once only, however many presses arrive.
+			if (this.saved.matched.includes(matchId))
+				post(
+					this.saved,
+					matchId,
+					`viewing:${matchId}`,
+					"me",
+					VIEWING_REQUEST,
+				);
+		});
+	}
+
+	async rename(name: string, key: string): Promise<void> {
+		const kept = clean(name, NAME_MAX);
+		if (!kept) throw new Error("Name not kept");
+		this.write(key, () => (this.saved.name = kept));
+	}
+
+	async stats(): Promise<Stats> {
+		return {
+			seen: this.saved.votes.length,
+			inCommon: this.saved.matched.length,
+			inTune: agreement(this.mine(), this.theirs()),
+		};
 	}
 
 	subscribe(listener: () => void): () => void {
@@ -182,6 +200,32 @@ export class DemoSource implements HomeSource {
 
 	private theirs(): Map<string, Choice> {
 		return new Map([...this.first, ...this.saved.reactions]);
+	}
+
+	/** One home that is or was in common, as the screens see it. */
+	private match(id: string): Match {
+		const number = this.saved.threads.findIndex((t) => t.id === id) + 1;
+		const seen = this.saved.threads[number - 1]?.seen;
+		const messages = messagesOf(this.saved, id);
+		const inCommon = this.saved.matched.includes(id);
+		const mine = this.mine();
+		const theirs = this.theirs();
+		return {
+			id,
+			home: this.homes.find((h) => h.id === id)!,
+			mineFavourite: mine.get(id) === "favourite",
+			theirFavourite: theirs.get(id) === "favourite",
+			announced: !inCommon || this.saved.announced.includes(id),
+			inTune: agreement(mine, theirs),
+			inCommon,
+			number,
+			opened: seen !== undefined,
+			viewingRequested: messages.some((m) => m.id === `viewing:${id}`),
+			unread: messages
+				.slice(seen ?? 0)
+				.filter((m) => m.from === "partner").length,
+			last: messages.at(-1),
+		};
 	}
 
 	private card(home: Home): DeckCard {
@@ -220,6 +264,11 @@ export class DemoSource implements HomeSource {
 		this.saved.matched = [...kept, ...added];
 		// A match that was undone and made again is announced again.
 		this.saved.announced = this.saved.announced.filter(isMatch);
+		// Threads are never removed, so a number is never used twice.
+		for (const id of this.saved.matched) {
+			if (!this.saved.threads.some((t) => t.id === id))
+				this.saved.threads.push({ id, born: Date.now() });
+		}
 		try {
 			this.store?.setItem(STORAGE_KEY, JSON.stringify(this.saved));
 		} catch {
@@ -230,12 +279,13 @@ export class DemoSource implements HomeSource {
 	/** Starts what Sofia still has to do, and drops what no longer applies. */
 	private plan(): void {
 		const theirs = this.theirs();
-		const wanted = new Map<string, () => void>();
+		const wanted = new Map<string, [delay: number, act: () => void]>();
 		for (const { id, choice } of this.saved.votes) {
 			if (choice !== "pass" && !theirs.has(id))
-				wanted.set(`look:${id}`, () => {
-					this.saved.reactions.push([id, decide(id)]);
-				});
+				wanted.set(`look:${id}`, [
+					PARTNER_DELAY,
+					() => this.saved.reactions.push([id, decide(id)]),
+				]);
 		}
 		const { homeId, afterVotes } = SENDS;
 		if (
@@ -243,14 +293,19 @@ export class DemoSource implements HomeSource {
 			!this.saved.sent.includes(homeId) &&
 			!this.mine().has(homeId)
 		)
-			wanted.set("send", () => this.saved.sent.push(homeId));
+			wanted.set("send", [
+				PARTNER_DELAY,
+				() => this.saved.sent.push(homeId),
+			]);
+		for (const { name, delay, act } of sofiaTasks(this.saved, this.homes))
+			wanted.set(name, [delay, act]);
 
 		for (const [name, timer] of this.timers) {
 			if (wanted.has(name)) continue;
 			clearTimeout(timer);
 			this.timers.delete(name);
 		}
-		for (const [name, act] of wanted) {
+		for (const [name, [delay, act]] of wanted) {
 			if (this.timers.has(name)) continue;
 			this.timers.set(
 				name,
@@ -258,8 +313,9 @@ export class DemoSource implements HomeSource {
 					this.timers.delete(name);
 					act();
 					this.settle();
+					this.plan();
 					this.listeners.forEach((listener) => listener());
-				}, PARTNER_DELAY),
+				}, delay),
 			);
 		}
 	}

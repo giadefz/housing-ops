@@ -5,6 +5,7 @@ import type {
 	Match,
 	Me,
 	Message,
+	Stats,
 	Undone,
 } from "../model/types";
 
@@ -22,12 +23,21 @@ export interface HomeSource {
 	boost(homeId: string, key: string): Promise<void>;
 	/** Removes my latest vote. Resolves to null when there is nothing to remove. */
 	undo(key: string): Promise<Undone | null>;
-	/** My favourites first, then the newest match first. */
+	/** Homes in common: my favourites first, then the newest match first. */
 	matches(): Promise<Match[]>;
+	/** Homes in common, and those no longer so that have messages. Latest activity first. */
+	conversations(): Promise<Match[]>;
 	/** Records that the match screen has been shown. */
 	acknowledge(matchId: string, key: string): Promise<void>;
 	messages(matchId: string): Promise<Message[]>;
+	/** Rejects blank or over-long text, and a home that is no longer in common. */
 	send(matchId: string, text: string, key: string): Promise<Message>;
+	/** Records that the conversation has been opened and read up to now. */
+	read(matchId: string, key: string): Promise<void>;
+	/** Asks for a viewing with a ready-made message, once for each match. */
+	requestViewing(matchId: string, key: string): Promise<void>;
+	rename(name: string, key: string): Promise<void>;
+	stats(): Promise<Stats>;
 	/** Called when something changes that this app did not do itself. */
 	subscribe(listener: () => void): () => void;
 }
