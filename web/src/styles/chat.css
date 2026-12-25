@@ -312,8 +312,22 @@
 /* With the keyboard up only the talk stays. */
 .talk.short .talk-home,
 .talk.short .talk-about,
-.talk.short .composer:has(textarea:not(:placeholder-shown)) .viewing {
+.talk.short .composer:has(textarea:not(:placeholder-shown)) .viewing,
+.talk.short .talk-bar p {
 	display: none;
+}
+
+/* A keyboard on a sideways phone leaves little: a lower bar and a lower field. */
+.talk.short .composer textarea {
+	max-height: 70px;
+}
+
+.talk.short .talk-bar {
+	padding-block: calc(var(--safe-top) + 11px) 11px;
+}
+
+.talk.short .back {
+	bottom: 0;
 }
 
 .unread {

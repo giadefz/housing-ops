@@ -84,7 +84,8 @@ button:disabled {
 	isolation: isolate;
 }
 
-@media (min-width: 560px) {
+/* The framed app is for a big screen, not for a phone held sideways. */
+@media (min-width: 560px) and (min-height: 500px) {
 	body {
 		background-image:
 			radial-gradient(
