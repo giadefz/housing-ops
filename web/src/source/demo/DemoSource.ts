@@ -30,17 +30,21 @@ export { STORAGE_KEY } from "./store";
 /** How long Sofia takes to look at a home. */
 export const PARTNER_DELAY = 2500;
 
-function stored(store: Store | undefined): string | null {
+/** The saved text, or undefined when storage cannot be read. */
+function stored(store: Store | undefined): string | null | undefined {
 	try {
 		return store?.getItem(STORAGE_KEY) ?? null;
 	} catch {
-		return null;
+		return undefined;
 	}
 }
 
 /** The demo: invented homes and a simulated partner, all inside the browser. */
 export class DemoSource implements HomeSource {
 	private saved: Saved;
+	/** The last text this tab read or wrote: a different one is another tab's work. */
+	private synced: string | null;
+	private readonly known: ReadonlySet<string>;
 	private readonly first: Map<string, Choice>;
 	private readonly listeners = new Set<() => void>();
 	private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -50,12 +54,17 @@ export class DemoSource implements HomeSource {
 		private readonly homes: readonly Home[] = DEMO_HOMES,
 	) {
 		const ids = homes.map((h) => h.id);
-		const raw = stored(store);
-		this.saved = load(raw, new Set(ids));
+		this.known = new Set(ids);
+		this.synced = stored(store) ?? null;
+		this.saved = load(this.synced, this.known);
 		this.first = startingVotes(ids);
 		// Brings an older or damaged save up to date.
-		if (raw !== null) this.settle();
+		if (this.synced !== null) this.settle();
 		this.plan();
+		// Where there is a window, another tab says when it has saved.
+		globalThis.addEventListener?.("storage", ({ key }) => {
+			if (key === STORAGE_KEY || key === null) this.follow();
+		});
 	}
 
 	async me(): Promise<Me> {
@@ -135,6 +144,7 @@ export class DemoSource implements HomeSource {
 	}
 
 	async send(matchId: string, text: string, key: string): Promise<Message> {
+		this.follow();
 		const kept = clean(text, MESSAGE_MAX);
 		if (!kept || !this.saved.matched.includes(matchId))
 			throw new Error("Message not sent");
@@ -184,11 +194,11 @@ export class DemoSource implements HomeSource {
 
 	/** Demo only: forget every vote and start again. */
 	async reset(): Promise<void> {
-		this.timers.forEach(clearTimeout);
-		this.timers.clear();
+		this.stop();
 		this.saved = fresh();
 		try {
 			this.store?.removeItem(STORAGE_KEY);
+			this.synced = null;
 		} catch {
 			// Nothing was stored.
 		}
@@ -243,7 +253,32 @@ export class DemoSource implements HomeSource {
 		this.saved.votes.push({ id, choice, boosted });
 	}
 
+	/**
+	 * Takes up what another tab saved. A phone freezes tabs in the background, so
+	 * the event alone can come too late: every write and timed action asks first.
+	 */
+	private follow(): void {
+		const raw = stored(this.store);
+		if (raw === undefined || raw === this.synced) return;
+		this.synced = raw;
+		this.saved = load(raw, this.known);
+		this.stop();
+		this.plan();
+		// Later, so that the screen reads after the write that may be under way.
+		queueMicrotask(() => this.tell());
+	}
+
+	private stop(): void {
+		this.timers.forEach(clearTimeout);
+		this.timers.clear();
+	}
+
+	private tell(): void {
+		this.listeners.forEach((listener) => listener());
+	}
+
 	private write(key: string, change: () => void): void {
+		this.follow();
 		if (this.saved.keys.includes(key)) return;
 		this.saved.keys = [...this.saved.keys, key].slice(-KEPT_KEYS);
 		change();
@@ -270,14 +305,16 @@ export class DemoSource implements HomeSource {
 				this.saved.threads.push({ id, born: Date.now() });
 		}
 		try {
-			this.store?.setItem(STORAGE_KEY, JSON.stringify(this.saved));
+			const text = JSON.stringify(this.saved);
+			this.store?.setItem(STORAGE_KEY, text);
+			this.synced = text;
 		} catch {
 			// Storage is full or blocked: the demo goes on in memory.
 		}
 	}
 
-	/** Starts what Sofia still has to do, and drops what no longer applies. */
-	private plan(): void {
+	/** What Sofia still has to do. */
+	private wanted(): Map<string, [delay: number, act: () => void]> {
 		const theirs = this.theirs();
 		const wanted = new Map<string, [delay: number, act: () => void]>();
 		for (const { id, choice } of this.saved.votes) {
@@ -299,22 +336,29 @@ export class DemoSource implements HomeSource {
 			]);
 		for (const { name, delay, act } of sofiaTasks(this.saved, this.homes))
 			wanted.set(name, [delay, act]);
+		return wanted;
+	}
 
+	/** Starts what Sofia still has to do, and drops what no longer applies. */
+	private plan(): void {
+		const wanted = this.wanted();
 		for (const [name, timer] of this.timers) {
 			if (wanted.has(name)) continue;
 			clearTimeout(timer);
 			this.timers.delete(name);
 		}
-		for (const [name, [delay, act]] of wanted) {
+		for (const [name, [delay]] of wanted) {
 			if (this.timers.has(name)) continue;
 			this.timers.set(
 				name,
 				setTimeout(() => {
 					this.timers.delete(name);
-					act();
+					this.follow();
+					// Asked again: another tab may have done it, or undone its cause.
+					this.wanted().get(name)?.[1]();
 					this.settle();
 					this.plan();
-					this.listeners.forEach((listener) => listener());
+					this.tell();
 				}, delay),
 			);
 		}

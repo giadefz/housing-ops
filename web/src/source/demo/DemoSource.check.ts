@@ -97,3 +97,61 @@ it("works when storage throws", async () => {
 	await source.vote("h01", "like", "k1");
 	expect(await source.matches()).toHaveLength(1);
 });
+
+it("keeps what both of two open tabs did, and never reuses a number", async () => {
+	const store = memory();
+	const old = new DemoSource(store);
+	const other = new DemoSource(store);
+	await other.vote("h01", "like", "a");
+	await other.send("h01", "Hello", "m");
+	await old.vote("h09", "like", "b");
+	const seen = new DemoSource(store);
+	expect(await seen.matches()).toMatchObject([
+		{ id: "h09", number: 2 },
+		{ id: "h01", number: 1 },
+	]);
+	expect(await seen.messages("h01")).toMatchObject([{ id: "m" }]);
+});
+
+it("does not undo a reset made in another tab", async () => {
+	const store = memory();
+	const old = new DemoSource(store);
+	await old.vote("h01", "like", "a");
+	await new DemoSource(store).reset();
+	await old.vote("h02", "pass", "b");
+	expect((await new DemoSource(store).deck()).cards).toHaveLength(
+		ids.length - 1,
+	);
+});
+
+it("lets the partner reply once, however many tabs are open", async () => {
+	const store = memory();
+	const one = new DemoSource(store);
+	await one.vote("h01", "like", "a");
+	await one.send("h01", "What about the terrace?", "m");
+	const two = new DemoSource(store);
+	vi.advanceTimersByTime(10_000);
+	for (const source of [one, two, new DemoSource(store)])
+		expect(await source.messages("h01")).toHaveLength(2);
+});
+
+it("loses nothing when a save fails", async () => {
+	const store = memory();
+	const source = new DemoSource(store);
+	await source.vote("h01", "like", "a");
+	store.setItem = () => {
+		throw new Error("full");
+	};
+	await source.vote("h02", "pass", "b");
+	await source.vote("h03", "pass", "c");
+	expect((await source.deck()).cards).toHaveLength(ids.length - 3);
+});
+
+it("drops what was pending when another tab has undone the vote", async () => {
+	const store = memory();
+	const one = new DemoSource(store);
+	await one.vote(unseen, "like", "a");
+	await new DemoSource(store).undo("b");
+	vi.advanceTimersByTime(PARTNER_DELAY);
+	expect((await new DemoSource(store).deck()).cards).toHaveLength(ids.length);
+});
