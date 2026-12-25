@@ -557,3 +557,19 @@ nav button:focus-visible {
 		font-size: 26px;
 	}
 }
+
+/* A phone on its side: the photo and the facts share the width, not the height. */
+@media (max-height: 500px) and (orientation: landscape) {
+	.paired {
+		display: none;
+	}
+
+	.card {
+		flex-direction: row;
+	}
+
+	.info {
+		flex: 0 0 55%;
+		align-self: center;
+	}
+}
