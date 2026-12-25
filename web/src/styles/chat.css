@@ -30,6 +30,11 @@
 	white-space: nowrap;
 }
 
+/* The header wraps: the home's name says which talk this is. */
+.talk-bar p {
+	white-space: normal;
+}
+
 .back {
 	position: absolute;
 	bottom: 4px;
