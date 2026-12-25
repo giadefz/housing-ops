@@ -28,9 +28,14 @@ export function ChatList({
 						<span class="text">
 							<strong>{titleOf(home)}</strong>
 							<span class="last">
-								{last
-									? `${last.from === "me" ? "You: " : ""}${last.text}`
-									: "No messages yet"}
+								{last ? (
+									<>
+										{last.from === "me" && "You: "}
+										<bdi>{last.text}</bdi>
+									</>
+								) : (
+									"No messages yet"
+								)}
 							</span>
 						</span>
 						{unread > 0 && (

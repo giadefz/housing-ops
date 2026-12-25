@@ -78,6 +78,7 @@ export function Composer({
 				<textarea
 					ref={field}
 					rows={1}
+					dir="auto"
 					value={text}
 					placeholder={`Write to ${partner}…`}
 					aria-label={`Write to ${partner}`}

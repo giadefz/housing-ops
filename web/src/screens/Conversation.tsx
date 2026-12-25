@@ -172,8 +172,9 @@ export function Conversation(props: Props) {
 											<Avatar name={name} mine={mine} />
 										)}
 									</span>
-									<p>
-										<span class="sr-only">
+									{/* The name before is skipped, so the text sets the direction. */}
+									<p dir="auto">
+										<span class="sr-only" dir="ltr">
 											{mine ? "You" : partner}:{" "}
 										</span>
 										{message.text}
