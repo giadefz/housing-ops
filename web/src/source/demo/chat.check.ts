@@ -33,10 +33,18 @@ it("keeps a message once, and refuses blank or over-long ones", async () => {
 	const source = await matched();
 	await source.send("h01", "  two\nlines  ", "m1");
 	await source.send("h01", "two\nlines", "m1");
-	for (const [i, text] of ["", "  \n ", "x".repeat(1001)].entries())
+	const blank = ["", "  \n ", "\u200B \u200B"];
+	for (const [i, text] of [...blank, "x".repeat(1001)].entries())
 		await expect(source.send("h01", text, `bad${i}`)).rejects.toThrow();
 	await source.send("h01", "x".repeat(1000), "m2");
-	expect(await texts(source)).toEqual(["two\nlines", "x".repeat(1000)]);
+	// Invisible joiners hold an emoji together: it is not blank, and stays whole.
+	const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+	await source.send("h01", family, "m3");
+	expect(await texts(source)).toEqual([
+		"two\nlines",
+		"x".repeat(1000),
+		family,
+	]);
 });
 
 it("asks for a viewing once, and the partner answers after a reload", async () => {
