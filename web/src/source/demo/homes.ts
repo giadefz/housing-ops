@@ -99,7 +99,7 @@ const FACTS: Facts[] = [
 		rooms: 4,
 		bathrooms: 2,
 		floor: 2,
-		shots: "kitchen living bedroom bedroom bathroom",
+		shots: "kitchen living bedroom bathroom facade",
 		palette: 2,
 		description:
 			'Four rooms <b>fully renovated</b> & ready to move in. Cellar included. The agency writes: "price < market". <script>alert("hi")</script> &amp; more.',

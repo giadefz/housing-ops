@@ -87,6 +87,12 @@
 	z-index: 2;
 }
 
+/* The drawings are costly to rotate: give them their own layer before the first drag, not during it. */
+.card.top .picture,
+.card.leaving .picture {
+	will-change: transform;
+}
+
 .card.dragging {
 	transition: none;
 	cursor: grabbing;

@@ -29,8 +29,8 @@ interface Props {
 	matchCount: number;
 	onVote: (action: Action) => void;
 	/** A button or a key: the same as `onVote`, guarded against double presses. */
-	onPress: (action: Action) => void;
-	onUndo: () => void;
+	onPress: (action: Action, at: number) => void;
+	onUndo: (at: number) => void;
 	onDetails: (card: DeckCard) => void;
 	onGone: (key: string) => void;
 	onDragging: (dragging: boolean) => void;
@@ -71,8 +71,8 @@ export function Explore(props: Props) {
 			if (!action && !undo && !enter) return;
 			event.preventDefault();
 			if (event.repeat) return;
-			if (action) now.onPress(action);
-			else if (undo) now.onUndo();
+			if (action) now.onPress(action, event.timeStamp);
+			else if (undo) now.onUndo(event.timeStamp);
 			else if (now.deck.cards[0]) now.onDetails(now.deck.cards[0]);
 		};
 		window.addEventListener("keydown", onKey);
@@ -155,7 +155,7 @@ export function Explore(props: Props) {
 					aria-label="Undo the last vote"
 					aria-keyshortcuts="Z"
 					disabled={!deck.canUndo || blocked}
-					onClick={props.onUndo}
+					onClick={(e) => props.onUndo(e.timeStamp)}
 				>
 					<RewindIcon size={24} />
 				</button>
@@ -164,7 +164,7 @@ export function Explore(props: Props) {
 					class="round pass"
 					aria-keyshortcuts="ArrowLeft"
 					disabled={none}
-					onClick={() => props.onPress("pass")}
+					onClick={(e) => props.onPress("pass", e.timeStamp)}
 				>
 					<span class="disc">
 						<CrossIcon size={28} />
@@ -176,7 +176,7 @@ export function Explore(props: Props) {
 					class="round star"
 					aria-keyshortcuts="ArrowUp"
 					disabled={none}
-					onClick={() => props.onPress("favourite")}
+					onClick={(e) => props.onPress("favourite", e.timeStamp)}
 				>
 					<span class="disc">
 						<StarIcon size={30} />
@@ -188,7 +188,7 @@ export function Explore(props: Props) {
 					class="round heart"
 					aria-keyshortcuts="ArrowRight"
 					disabled={none}
-					onClick={() => props.onPress("like")}
+					onClick={(e) => props.onPress("like", e.timeStamp)}
 				>
 					<span class="disc">
 						<HeartIcon size={32} />
@@ -201,7 +201,7 @@ export function Explore(props: Props) {
 					aria-label={`Boost: like and send to ${partner}`}
 					aria-keyshortcuts="B"
 					disabled={none}
-					onClick={() => props.onPress("boost")}
+					onClick={(e) => props.onPress("boost", e.timeStamp)}
 				>
 					<BoltIcon size={26} />
 				</button>

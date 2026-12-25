@@ -58,6 +58,8 @@ export function App({
 	const sentSeen = useRef<Set<string>>(undefined);
 	const latestRefresh = useRef(0);
 	const quietUntil = useRef(0);
+	const partnerName = useRef("");
+	partnerName.current = me?.partner?.name ?? "";
 
 	const show = useCallback((next: Deck) => {
 		shown.current = next;
@@ -87,7 +89,7 @@ export function App({
 			...sent.map((c) => c.home.id),
 		]);
 		if (arrived) {
-			const text = "A new home was sent to you. It comes next.";
+			const text = `${partnerName.current} sent you a home. It comes next.`;
 			setToast({ text, key: newKey() });
 			setNotice(text);
 		}
@@ -133,7 +135,7 @@ export function App({
 			const { id } = top.home;
 			const next = current.cards[1];
 			const key = newKey();
-			const partner = me?.partner?.name ?? "";
+			const partner = partnerName.current;
 
 			inFlight.current.add(id);
 			show({ ...current, canUndo: true, cards: current.cards.slice(1) });
@@ -143,8 +145,11 @@ export function App({
 				// In case the animation never ends, as in a hidden tab.
 				setTimeout(() => gone(key), 800);
 			}
-			if (action === "boost")
-				setToast({ text: `Sent to ${partner}`, key });
+			setToast(
+				action === "boost"
+					? { text: `Sent to ${partner}`, key }
+					: undefined,
+			);
 			setNotice(
 				`${SAID[action]}: ${titleOf(top.home)}. ` +
 					(next
@@ -166,13 +171,13 @@ export function App({
 				await refresh();
 			}
 		},
-		[me, reducedMotion, source, refresh, show, gone],
+		[reducedMotion, source, refresh, show, gone],
 	);
 
-	const guarded = useCallback((action: () => void) => {
-		const now = performance.now();
-		if (now < quietUntil.current) return;
-		quietUntil.current = now + PRESS_GAP;
+	// Timed by when the press happened, not by when a busy phone got round to it.
+	const guarded = useCallback((at: number, action: () => void) => {
+		if (at < quietUntil.current) return;
+		quietUntil.current = at + PRESS_GAP;
 		action();
 	}, []);
 
@@ -232,10 +237,10 @@ export function App({
 								blocked={modal}
 								matchCount={matches.length}
 								onVote={vote}
-								onPress={(action) =>
-									guarded(() => void vote(action))
+								onPress={(action, at) =>
+									guarded(at, () => void vote(action))
 								}
-								onUndo={() => guarded(() => void undo())}
+								onUndo={(at) => guarded(at, () => void undo())}
 								onDetails={setSheet}
 								onGone={gone}
 								onDragging={setDragging}

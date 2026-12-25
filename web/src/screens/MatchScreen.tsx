@@ -22,8 +22,8 @@ export function MatchScreen({
 	onClose: () => void;
 }) {
 	const shownAt = useRef(performance.now());
-	const armed = (action: () => void) => () => {
-		if (performance.now() - shownAt.current > ARMED_AFTER) action();
+	const armed = (action: () => void) => (event: MouseEvent) => {
+		if (event.timeStamp - shownAt.current > ARMED_AFTER) action();
 	};
 	const partner = me.partner?.name ?? "";
 	const { home } = match;
