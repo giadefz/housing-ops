@@ -1,7 +1,7 @@
 import type { RefObject } from "preact";
 import { useEffect } from "preact/hooks";
 
-/** Below this height the screen keeps only what is needed to talk. */
+/** While typing, below this height the screen keeps only what is needed to talk. */
 const SHORT = 500;
 
 /**
@@ -32,17 +32,28 @@ export function useVisibleArea(box: RefObject<HTMLElement | null>): void {
 			element.style.top = top;
 			element.style.height = height;
 			element.classList.toggle("covered", covered);
-			element.classList.toggle("short", element.offsetHeight < SHORT);
+			// The field counts too: Android shrinks the page itself for the keyboard.
+			const active = document.activeElement;
+			const typing =
+				element.contains(active) && !!active?.matches("textarea");
+			element.classList.toggle(
+				"short",
+				(covered || typing) && element.offsetHeight < SHORT,
+			);
 		};
 		update();
 		const view = window.visualViewport;
 		view?.addEventListener("resize", update);
 		view?.addEventListener("scroll", update);
 		window.addEventListener("resize", update);
+		element.addEventListener("focusin", update);
+		element.addEventListener("focusout", update);
 		return () => {
 			view?.removeEventListener("resize", update);
 			view?.removeEventListener("scroll", update);
 			window.removeEventListener("resize", update);
+			element.removeEventListener("focusin", update);
+			element.removeEventListener("focusout", update);
 		};
 	}, [box]);
 }
