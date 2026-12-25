@@ -49,6 +49,8 @@ function runProcess(
 				),
 			);
 		});
+		// A command may exit without reading stdin (EPIPE); its exit code decides.
+		child.stdin.on("error", () => {});
 		child.stdin.end(JSON.stringify(envelope));
 	});
 }

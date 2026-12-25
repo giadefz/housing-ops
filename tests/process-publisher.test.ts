@@ -68,6 +68,16 @@ describe("createProcessPublisher", () => {
 		expect(publisher.subscriptions).toEqual(["offer.passed"]);
 	});
 
+	it("lets the exit code decide when the command never reads a large envelope", async () => {
+		const offer = { ...payload.offer, description: "x".repeat(1 << 20) };
+		const publishExiting = (code: number) =>
+			createProcessPublisher(
+				entry({ args: ["-e", `process.exit(${code})`] }),
+			).publish("offer.passed", { ...payload, offer });
+		await expect(publishExiting(0)).resolves.toBeUndefined();
+		await expect(publishExiting(3)).rejects.toThrow(/code 3/);
+	});
+
 	it("rejects when the command exits non-zero", async () => {
 		const publisher = createProcessPublisher(
 			entry({ args: ["-e", "process.exit(3)"], env: {} }),
