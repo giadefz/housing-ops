@@ -222,3 +222,23 @@ header h1 {
 		transition: none !important;
 	}
 }
+
+/* Forced colours drop backgrounds and shadows: shapes need a line of their own. */
+@media (forced-colors: active) {
+	.primary,
+	.send,
+	.close,
+	.log li p {
+		border: 1px solid;
+	}
+
+	.ticks span {
+		border: 1px solid CanvasText;
+	}
+
+	/* Spelled longer than the everyday rules, which are read after this file. */
+	.photo .ticks span.on,
+	.shell nav button[aria-current="page"]::before {
+		background: Highlight;
+	}
+}
