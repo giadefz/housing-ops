@@ -13,14 +13,20 @@ const inherited = {
 	expect: { exit: 1, code: "PROFILE_PATH_NOT_FOUND" },
 };
 
-export default () =>
-	["full", "fresh", "corrupt-config"].flatMap((fixture) =>
+const invalid = ["corrupt-config", "unsafe-integer"];
+const fixtures = ["full", "fresh", "odd", ...invalid];
+// The warnings come before every command, not only before these.
+const others = ["empty version", "full version", "full queue", "odd nope"];
+
+export default () => [
+	...others.map((line) => [...line.split(" "), { warnings: true }]),
+	...fixtures.flatMap((fixture) =>
 		commands.map((line) => {
-			// The message quotes the JSON parser, so only the code is fixed.
-			const broken =
-				fixture === "corrupt-config" && line === "config get";
+			// The message quotes the parser or zod, so only the code is fixed.
+			const broken = invalid.includes(fixture) && line === "config get";
 			const extra = line.endsWith("toString") ? inherited : {};
 			const mode = broken ? { mode: "code" } : extra;
 			return [fixture, line, { warnings: true, ...mode }];
 		}),
-	);
+	),
+];

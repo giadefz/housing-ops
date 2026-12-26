@@ -48,6 +48,17 @@ const config = shared(
 	[provider("a"), provider("b", { enabled: false, env: { ZZ: "1" } })],
 );
 
+// Valid documents that no schema has put in order, with members it does not know.
+const oddProfile = `{"zz_custom": {"b": 1, "2": []}, "7": "seven", "country": "ie",
+	"budget": {"currency": "EUR", "zz": 1, "max": 2.6e3}, "market": "rent", "areas": [],
+	"bedrooms": {"max": 3.0}, "layouts": ["studio"], "notes": "caf\\u00e9 \\ud83c"}`;
+const oddConfig = `{"zz": 1, "publishers": {"version": 1.0}, "providers": {"zz": [], "version": 1,
+	"providers": [{"env": {"Z": "1", "10": "x", "2": "y"}, "command": "node", "zz": 1,
+	"markets": ["buy", "rent"], "country": "ie", "type": "process", "id": "odd"}]},
+	"pipeline": {"filters": [{"missing": "fail", "id": "size", "zz": 1}], "version": 1}}`;
+const oneTooMany = `UPDATE config SET document =
+	json_set(document, '$.providers.providers[0].timeoutMs', 9007199254740992)`;
+
 function sql(root, statement, ...values) {
 	const database = new Database(path.join(root, "data", "housing.db"));
 	try {
@@ -131,7 +142,7 @@ export function buildFixtures(tsMain, dir) {
 	const offerIds = sql(at("full"), "SELECT id FROM offers ORDER BY rowid");
 
 	const derived = ["http-only", "broken-instance", "schema3"];
-	derived.push("corrupt-config", "corrupt-offer");
+	derived.push("corrupt-config", "corrupt-offer", "odd", "unsafe-integer");
 	for (const name of derived) copy("full", name);
 	const text = fs.readFileSync(at("full", "instance.yml"), "utf8");
 	const http = text.replace("- cli", "- http");
@@ -139,6 +150,9 @@ export function buildFixtures(tsMain, dir) {
 	fs.writeFileSync(at("broken-instance", "instance.yml"), "version: [\n");
 	sql(at("schema3"), "INSERT INTO _migrations VALUES (3, 'later')");
 	sql(at("corrupt-config"), "UPDATE config SET document = '{broken'");
+	sql(at("odd"), "UPDATE member_profiles SET profile = ?", oddProfile);
+	sql(at("odd"), "UPDATE config SET document = ?", oddConfig);
+	sql(at("unsafe-integer"), oneTooMany);
 	const corrupt = "UPDATE offers SET price = '{broken' WHERE id = ?";
 	sql(at("corrupt-offer"), corrupt, offerIds[0]);
 	copy("fresh", "schema0");
