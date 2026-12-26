@@ -35,9 +35,11 @@ The seven small fixes in pull request 1 are not repeated.
 
 5. **A description cut in the middle of an emoji changes at every scan.** SQLite stores U+FFFD, the
    record still has the lone surrogate, so each scan writes a version and emits `offer.updated`
-   (`scan.service.ts:392`).
-6. **An offer that rises above the budget stays in the feed**, and only `offer.updated` tells
-   (`scan.service.ts:171`, `:226-237`). This may be what you want: no document says.
+   (`scan.service.ts:391`).
+6. **An offer that rises above the budget stays in the feed, and no event says so.** The new version
+   is stored and the queue shows the new price, but the scan stops before the feed
+   (`scan.service.ts:171`) and never sends `offer.updated`. `docs/design/publishers.md` ties that
+   event to every new version.
 7. **Two scans at the same time put valid records in `dead_letter`** with `UNIQUE constraint failed`
    (`scan.service.ts:139-182`). No offer is lost: the other scan stores it.
 8. **`timeoutMs` above 2147483647 stops the provider at once** (`process-adapter.ts:113`): a timer

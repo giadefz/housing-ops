@@ -2,7 +2,14 @@
 // Reproduces the behaviours listed in FINDINGS.md from the command line, with invented homes.
 // Each line says whether the engine under test still shows it.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +18,11 @@ import { parseArgs } from "node:util";
 if (process.argv[2] === "provider") {
 	// A provider whose file is missing fails, like a site that is down.
 	process.stdout.write(readFileSync(process.argv[3], "utf8"));
+	process.exit();
+}
+if (process.argv[2] === "publisher") {
+	const { event } = JSON.parse(readFileSync(0, "utf8"));
+	appendFileSync(process.argv[3], `${event}\n`);
 	process.exit();
 }
 
@@ -33,11 +45,12 @@ const home = (n, more = {}) => ({
 	...more,
 });
 
-/** A new workspace with a budget filter and one process provider for each id. */
+/** A new workspace: a budget filter, a process provider for each id, one publisher. */
 function workspace(name, { ids = ["one"], budget = 3000, timeoutMs } = {}) {
 	const root = path.join(work, name);
 	mkdirSync(root, { recursive: true });
 	const file = (id) => path.join(root, `${id}.jsonl`);
+	const heard = path.join(root, "events.txt");
 	const env = { ...process.env, HOUSING_OPS_ROOT: root };
 	const run = (...args) => {
 		const options = { env, encoding: "utf8", timeout: 60_000, input: "" };
@@ -57,6 +70,13 @@ function workspace(name, { ids = ["one"], budget = 3000, timeoutMs } = {}) {
 		args: [SELF, "provider", file(id)],
 		...(timeoutMs ? { timeoutMs } : {}),
 	});
+	const publisher = {
+		id: "ear",
+		type: "process",
+		events: ["offer.updated"],
+		command: process.execPath,
+		args: [SELF, "publisher", heard],
+	};
 	const setup = {
 		instance: { version: 1, name: "Test", country: "ie", market: "rent" },
 		profile: {
@@ -67,7 +87,7 @@ function workspace(name, { ids = ["one"], budget = 3000, timeoutMs } = {}) {
 		config: {
 			pipeline: { version: 1, filters: [{ id: "budget" }] },
 			providers: { version: 1, providers: ids.map(provider) },
-			publishers: { version: 1 },
+			publishers: { version: 1, publishers: [publisher] },
 		},
 	};
 	writeFileSync(path.join(root, "setup.json"), JSON.stringify(setup));
@@ -88,6 +108,10 @@ function workspace(name, { ids = ["one"], budget = 3000, timeoutMs } = {}) {
 		run,
 		all,
 		count: (table) => all(`SELECT COUNT(*) AS n FROM ${table}`)[0].n,
+		updates: () =>
+			existsSync(heard)
+				? readFileSync(heard, "utf8").split("\n").length - 1
+				: 0,
 		down: (id) => rmSync(file(id), { force: true }),
 		lists: (id, ...lines) =>
 			writeFileSync(
@@ -172,7 +196,7 @@ rmSync(work, { recursive: true, force: true });
 	say(
 		5,
 		w.count("offer_versions") > 1,
-		`the same record scanned 3 times: ${w.count("offer_versions")} versions`,
+		`the same record scanned 3 times: ${w.count("offer_versions")} versions, ${w.updates()} offer.updated`,
 	);
 }
 {
@@ -183,8 +207,8 @@ rmSync(work, { recursive: true, force: true });
 	w.run("scan");
 	say(
 		6,
-		w.count("feed") === 1,
-		`from 1001 to 9000 with a budget of 3000: ${w.count("feed")} in the feed`,
+		w.count("feed") === 1 && w.updates() === 0,
+		`from 1001 to 9000 with a budget of 3000: ${w.count("feed")} in the feed, ${w.updates()} offer.updated`,
 	);
 }
 {

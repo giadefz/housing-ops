@@ -1,7 +1,8 @@
 # Differences from the TypeScript engine
 
-Everything here is on purpose. Anything else that differs is a defect. The steps marked `declared`
-in `harness/scenarios/` fail when the difference they name goes away or changes.
+Everything here is on purpose. Anything else that differs is a defect. A step marked `declared` in
+`harness/scenarios/` fails when this program stops answering what the step says, and when the engine
+starts to answer the same.
 
 ## What it refuses
 
@@ -10,11 +11,13 @@ in `harness/scenarios/` fail when the difference they name goes away or changes.
 - **Commands that are not here** answer `NOT_PORTED` and exit 1, with or without a database. The
   menu of `help` marks them `not-ported`, and `profile` as `read-only`.
 - **An `instance.yml` that `init` would not write.** The reader is strict on purpose: it may refuse
-  a file the engine accepts, never the other way round. `CONFIG_ERROR` for unknown keys, an `auth`
-  block, values on more than one line, tabs and control characters, quoted or indented keys,
-  backslash escapes, a comment stuck to a quoted value, a trailing comma in an inline list, a
-  version not written as `1`, and unquoted values that do not start with a letter or read as null,
-  true or false.
+  a file the engine accepts, never the other way round. It takes one `key: value` per line, plain or
+  quoted values, `interfaces` as a list in either form, and comments. The rest is a `CONFIG_ERROR`,
+  valid YAML included: unknown keys and the `auth` block, `---` and `...`, a whole file in braces, a
+  space before the colon, quoted or indented keys, values on more than one line, tabs and control
+  characters, backslash escapes, a comment stuck to a quoted value or to a list, a trailing comma in
+  a list, a version not written as `1`, and unquoted values that do not start with a letter or read
+  as null, true or false.
 - **Damaged rows** answer `INTERNAL_ERROR`; the engine prints or converts some of them: a column of
   an unexpected type, a stored size that is not a number, a favourite whose price has no numeric
   amount (`profile digest`), JSON nested more than 512 levels deep.
@@ -22,14 +25,16 @@ in `harness/scenarios/` fail when the difference they name goes away or changes.
 ## What it answers
 
 - **`housing-ops constructor`**, `toString` and the other names every JavaScript object has: one
-  `UNKNOWN_COMMAND` envelope. The engine prints two documents (see [FINDINGS.md](FINDINGS.md), 10).
+  `UNKNOWN_COMMAND` envelope. The engine answers `INTERNAL_ERROR`, and for these two it prints
+  another document first (see [FINDINGS.md](FINDINGS.md), 10).
 - **`profile get toString`**, `areas.map`, `__proto__`: `PROFILE_PATH_NOT_FOUND`. A path follows
   own members, list indexes and `length` only.
 - **Messages.** Wrong arguments and invalid documents get one sentence instead of the zod report,
   and the text of an `INTERNAL_ERROR` may differ. Exit codes, `error.code` and `error.hint` do not.
 - **stderr.** An error is one line with no stack trace, start-up errors included.
-- **A database with a missing table or a damaged `members` row.** The engine then fails every
-  command, because it reads them all when it starts. Here only the commands that need them fail.
+- **A database without the `config`, `members` or `member_profiles` table, or with a damaged
+  `members` row.** The engine fails every command, because it reads them when it starts. Here only
+  the commands that need them fail.
 
 ## What it does not read
 
