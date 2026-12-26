@@ -126,13 +126,13 @@ const PROFILE: Shape = Open(&[
 pub(crate) type Stored = Option<Result<JsValue, Failure>>;
 
 pub(crate) fn config(database: &Database) -> Result<Stored, Failure> {
-    let sql = "SELECT document FROM config WHERE id = 1";
+    let sql = "SELECT CAST(document AS TEXT) AS document FROM config WHERE id = 1";
     stored(database, sql, [], ["config", "document"], &CONFIG)
 }
 
 /// The profile of the only member the command line acts as.
 pub(crate) fn profile(database: &Database) -> Result<Stored, Failure> {
-    let sql = "SELECT profile FROM member_profiles WHERE member_id = ?";
+    let sql = "SELECT CAST(profile AS TEXT) AS profile FROM member_profiles WHERE member_id = ?";
     let names = ["member_profiles", "profile"];
     stored(database, sql, params_from_iter([MEMBER]), names, &PROFILE)
 }

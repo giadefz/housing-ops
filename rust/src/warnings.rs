@@ -16,17 +16,18 @@ const FILTERS: [(&str, &str); 5] = [
 /// The order in which an ignored member is reported.
 const PROFILE_KEYS: [&str; 5] = ["budget", "areas", "layouts", "bedrooms", "minSizeM2"];
 
-/// Empty without a valid profile. What cannot be read counts as absent: the command
-/// that needs it fails on its own.
+/// Empty without a valid profile, and when the database cannot be read: there the engine
+/// dies before it warns, and the command that needs the table fails on its own.
 pub(crate) fn profile_gaps(workspace: &Workspace) -> Vec<String> {
     let Ok(database) = workspace.database() else {
         return Vec::new();
     };
-    let valid = |stored: Result<schema::Stored, _>| stored.ok().flatten().and_then(Result::ok);
-    let Some(JsValue::Obj(profile)) = valid(schema::profile(database)) else {
+    let (Ok(Some(Ok(JsValue::Obj(profile)))), Ok(config)) =
+        (schema::profile(database), schema::config(database))
+    else {
         return Vec::new();
     };
-    let config = valid(schema::config(database));
+    let config = config.and_then(Result::ok);
     let stages = config
         .iter()
         .flat_map(|config| schema::entries(config, "pipeline", "filters"));
