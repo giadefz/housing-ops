@@ -1,15 +1,18 @@
 //! The workspace database, opened read-only: one connection and one transaction per command.
 
+use std::fmt::Display;
 use std::path::Path;
 use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags, Params, types::ValueRef};
 
 use crate::cli::{Failure, text};
-use crate::jsval::{JsObject, JsString, JsValue};
+use crate::jsval::{self, JsObject, JsString, JsValue};
 
 /// The schema the TypeScript engine migrates to. Nothing is migrated here.
 const SCHEMA: f64 = 2.0;
+/// The only member the command line acts as.
+pub(crate) const MEMBER: &str = "local";
 
 pub(crate) struct Workspace<'a> {
     root: &'a Path,
@@ -106,4 +109,63 @@ impl Database {
         }
         Ok(all)
     }
+}
+
+/// What a column must hold to be read.
+pub(crate) enum Kind {
+    Text,
+    Number,
+    /// Text holding a JSON document.
+    Json,
+    OneOf(&'static [&'static str]),
+    /// NULL is allowed, and the result then omits the member.
+    Nullable(&'static Kind),
+}
+
+/// Column, member of the result (empty: checked only) and kind.
+pub(crate) type Column = (&'static str, &'static str, Kind);
+
+pub(crate) fn corrupt(table: &str, column: &str, reason: impl Display) -> Failure {
+    let message = format!("corrupt {table} record: {column}: {reason}");
+    Failure::internal(message).logged("CorruptRecordError")
+}
+
+/// One column of a row, `None` for an allowed NULL.
+pub(crate) fn field(
+    row: &JsObject,
+    table: &str,
+    column: &str,
+    kind: &Kind,
+) -> Result<Option<JsValue>, Failure> {
+    let refused = || corrupt(table, column, "unexpected value");
+    let value = row.get(column).ok_or_else(refused)?;
+    match (kind, value) {
+        (Kind::Nullable(_), JsValue::Null) => Ok(None),
+        (Kind::Nullable(inner), _) => field(row, table, column, inner),
+        (Kind::Text, JsValue::Str(_)) => Ok(Some(value.clone())),
+        (Kind::OneOf(known), JsValue::Str(s)) if s.as_str().is_some_and(|s| known.contains(&s)) => {
+            Ok(Some(value.clone()))
+        }
+        (Kind::Number, JsValue::Num(n)) if n.is_finite() => Ok(Some(value.clone())),
+        (Kind::Json, JsValue::Str(s)) => jsval::parse(&s.to_lossy())
+            .map(Some)
+            .map_err(|error| corrupt(table, column, error)),
+        _ => Err(refused()),
+    }
+}
+
+/// Checks the columns of a row and appends their members in the listed order.
+pub(crate) fn record(
+    out: &mut JsObject,
+    table: &str,
+    row: &JsObject,
+    columns: &[Column],
+) -> Result<(), Failure> {
+    for (column, member, kind) in columns {
+        let value = field(row, table, column, kind)?;
+        if let Some(value) = value.filter(|_| !member.is_empty()) {
+            out.set(JsString::from_str(member), value);
+        }
+    }
+    Ok(())
 }
