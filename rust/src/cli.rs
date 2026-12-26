@@ -5,7 +5,7 @@ use std::path::Path;
 
 use crate::jsval::{JsObject, JsString, JsValue, stringify};
 use crate::store::Workspace;
-use crate::{commands, instance};
+use crate::{commands, instance, warnings};
 
 /// What one command line prints and returns.
 pub struct Output {
@@ -118,6 +118,9 @@ fn answer(argv: &[String], root: &Path, stderr: &mut Vec<String>) -> Result<JsVa
     let workspace = Workspace::open(root)?;
     if root.join("config").join("extensions.yml").exists() {
         let warning = "config/extensions.yml is not read: local filters are not loaded";
+        stderr.push(format!("housing-ops: warning: {warning}"));
+    }
+    for warning in warnings::profile_gaps(&workspace) {
         stderr.push(format!("housing-ops: warning: {warning}"));
     }
     let args = parse_args(argv);
