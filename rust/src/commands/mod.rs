@@ -8,6 +8,7 @@ use rusqlite::Params;
 mod config;
 mod feed;
 mod offer;
+mod profile;
 mod provider;
 mod queue;
 
@@ -69,8 +70,10 @@ pub(crate) fn dispatch(
         "offer" => offer::run(args, workspace),
         "config" => config::run(args, workspace),
         "provider" => provider::run(args, workspace),
-        "validate" | "init" | "filter" | "verdict" | "interact" | "profile" | "publish"
-        | "scan" => Err(not_ported(command)),
+        "profile" => profile::run(args, workspace),
+        "validate" | "init" | "filter" | "verdict" | "interact" | "publish" | "scan" => {
+            Err(not_ported(command))
+        }
         _ => {
             let message = format!("unknown command: {command}");
             Err(Failure::new("UNKNOWN_COMMAND", message)
