@@ -54,7 +54,8 @@ pub(super) fn list(args: &ParsedArgs, workspace: &Workspace) -> Result<JsValue, 
             count(database, COUNT_JUDGED_SQL, [MEMBER, view])?,
         )
     };
-    let offers = rows.iter().map(summary).collect::<Result<_, _>>()?;
+    let offers = rows.iter().map(|row| summary(row).map(JsValue::Obj));
+    let offers = offers.collect::<Result<_, _>>()?;
     Ok(JsValue::Obj(object([
         ("offers", JsValue::Arr(offers)),
         ("total", JsValue::Num(total)),
@@ -82,7 +83,8 @@ fn square_meters(size: &JsValue) -> Result<f64, Failure> {
     Ok(if metric { value } else { value * SQFT_IN_M2 })
 }
 
-fn summary(row: &JsObject) -> Result<JsValue, Failure> {
+/// The compact offer that `queue` and `profile digest` print.
+pub(super) fn summary(row: &JsObject) -> Result<JsObject, Failure> {
     let column = |name, kind| field(row, "queue", name, &kind);
     let json = |name| column(name, Kind::Nullable(&Kind::Json));
     let required = |name| column(name, Kind::Json).map(|value| value.unwrap_or(JsValue::Null));
@@ -115,5 +117,5 @@ fn summary(row: &JsObject) -> Result<JsValue, Failure> {
     set(&mut out, "userStatus", user);
     set(&mut out, "fetchedAt", column("fetched_at", Kind::Text)?);
     set(&mut out, "marketStatus", column("status", status)?);
-    Ok(JsValue::Obj(out))
+    Ok(out)
 }

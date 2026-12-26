@@ -1,12 +1,11 @@
 //! `profile digest`: the profile and what the member's reactions add up to.
 
-use super::{MARKET_STATUSES, USER_STATUSES, count, profile};
+use super::{count, profile, queue};
 use crate::cli::{Failure, object, text};
 use crate::clock;
-use crate::jsval::{self, JsObject, JsString, JsValue, js_round, number_to_string};
-use crate::store::{Database, Kind, MEMBER, corrupt, field};
+use crate::jsval::{self, JsObject, JsValue, number_to_string};
+use crate::store::{Database, MEMBER, corrupt};
 
-const SQFT_IN_M2: f64 = 0.092903;
 const TOP_FEATURES: usize = 5;
 
 // The SQL of `storage/sqlite/digest.ts`: ties must fall in the order SQLite gives them.
@@ -37,7 +36,7 @@ pub(super) fn build(database: &Database) -> Result<JsValue, Failure> {
     let rows = database.select(&sql, [MEMBER, MEMBER])?;
     let (mut offers, mut liked) = (Vec::new(), Vec::new());
     for row in &rows {
-        let offer = summary(row)?;
+        let offer = queue::summary(row)?;
         let price = offer.get("price");
         liked.push(
             price
@@ -144,62 +143,4 @@ fn features(database: &Database, sql: &str) -> Result<Vec<JsValue>, Failure> {
         Ok(JsValue::Obj(object([("value", value), ("count", count)])))
     };
     rows.iter().map(feature).collect()
-}
-
-/// JavaScript's `value.name`: it throws on null and finds nothing on other non-objects.
-fn property(value: &JsValue, name: &str) -> Result<Option<JsValue>, Failure> {
-    match value {
-        JsValue::Null => Err(corrupt("queue", name, "read from null")),
-        JsValue::Obj(object) => Ok(object.get(name).cloned()),
-        _ => Ok(None),
-    }
-}
-
-fn square_meters(size: &JsValue) -> Result<f64, Failure> {
-    let value = match property(size, "value")? {
-        Some(JsValue::Num(n)) => n,
-        // An infinite size is stored as null, which JavaScript counts as zero.
-        Some(JsValue::Null) => 0.0,
-        None => f64::NAN,
-        Some(_) => return Err(corrupt("queue", "size", "not a number")),
-    };
-    let metric = property(size, "unit")? == Some(text("m2"));
-    Ok(if metric { value } else { value * SQFT_IN_M2 })
-}
-
-/// The summary `queue` prints for a row; its function is private to that module.
-fn summary(row: &JsObject) -> Result<JsObject, Failure> {
-    let column = |name, kind| field(row, "queue", name, &kind);
-    let json = |name| column(name, Kind::Nullable(&Kind::Json));
-    let required = |name| column(name, Kind::Json).map(|value| value.unwrap_or(JsValue::Null));
-    let mut out = JsObject::new();
-    let set = |out: &mut JsObject, name, value: Option<JsValue>| {
-        if let Some(value) = value {
-            out.set(JsString::from_str(name), value);
-        }
-    };
-    set(&mut out, "id", column("id", Kind::Text)?);
-    set(&mut out, "provider", column("provider", Kind::Text)?);
-    let price = required("price")?;
-    let mut money = JsObject::new();
-    for name in ["amount", "currency"] {
-        set(&mut money, name, property(&price, name)?);
-    }
-    set(&mut out, "price", Some(JsValue::Obj(money)));
-    let address = required("address")?;
-    set(&mut out, "addressShort", property(&address, "freeText")?);
-    if let Some(rooms) = json("rooms")?.filter(|rooms| *rooms != JsValue::Null) {
-        set(&mut out, "bedrooms", property(&rooms, "bedrooms")?);
-    }
-    if let Some(size) = json("size")? {
-        let meters = js_round(square_meters(&size)?);
-        set(&mut out, "sizeM2", Some(JsValue::Num(meters)));
-    }
-    let status = Kind::Nullable(&Kind::OneOf(MARKET_STATUSES));
-    set(&mut out, "layout", column("layout", Kind::Text)?);
-    let user = column("user_status", Kind::OneOf(USER_STATUSES))?;
-    set(&mut out, "userStatus", user);
-    set(&mut out, "fetchedAt", column("fetched_at", Kind::Text)?);
-    set(&mut out, "marketStatus", column("status", status)?);
-    Ok(out)
 }
