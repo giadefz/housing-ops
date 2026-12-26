@@ -85,11 +85,7 @@ impl Database {
     /// Every row, as an object from column name to value.
     pub(crate) fn select(&self, sql: &str, params: impl Params) -> Result<Vec<JsObject>, Failure> {
         let mut statement = self.0.prepare(sql).map_err(broken)?;
-        let names: Vec<JsString> = statement
-            .column_names()
-            .into_iter()
-            .map(JsString::from_str)
-            .collect();
+        let names: Vec<JsString> = statement.column_names().map(JsString::from_str).collect();
         let mut rows = statement.query(params).map_err(broken)?;
         let mut all = Vec::new();
         while let Some(row) = rows.next().map_err(broken)? {
