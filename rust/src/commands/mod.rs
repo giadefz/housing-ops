@@ -6,6 +6,7 @@ use crate::store::{Database, Workspace};
 use rusqlite::Params;
 
 mod feed;
+mod offer;
 mod queue;
 
 const MARKET_STATUSES: [&str; 7] = [
@@ -89,10 +90,7 @@ pub(crate) fn dispatch(
         ]))),
         "queue" => queue::list(args, workspace),
         "feed" => feed::run(args, workspace),
-        "offer" => {
-            workspace.database()?;
-            Err(not_ported(command))
-        }
+        "offer" => offer::run(args, workspace),
         // With no database the TypeScript engine lists nothing.
         "provider"
             if !workspace.is_initialized()
