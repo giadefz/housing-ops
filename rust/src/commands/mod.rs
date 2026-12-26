@@ -5,6 +5,7 @@ use crate::jsval::JsValue;
 use crate::store::{Database, Workspace};
 use rusqlite::Params;
 
+mod feed;
 mod queue;
 
 const MARKET_STATUSES: [&str; 7] = [
@@ -87,7 +88,8 @@ pub(crate) fn dispatch(
             ("api", JsValue::Num(2.0)),
         ]))),
         "queue" => queue::list(args, workspace),
-        "offer" | "feed" => {
+        "feed" => feed::run(args, workspace),
+        "offer" => {
             workspace.database()?;
             Err(not_ported(command))
         }
