@@ -6,6 +6,7 @@ use crate::store::{Database, Workspace};
 use rusqlite::Params;
 
 mod config;
+mod digest;
 mod feed;
 mod offer;
 mod profile;
@@ -31,10 +32,11 @@ const PORTED: [&str; 6] = [
 
 pub(crate) fn help() -> JsValue {
     let commands = MENU.split('|').map(|name| {
-        let status = if PORTED.contains(&name) {
-            "implemented"
-        } else {
-            "not-ported"
+        let status = match name {
+            _ if PORTED.contains(&name) => "implemented",
+            // `profile get` and `profile digest` run here, `profile set` does not.
+            "profile" => "read-only",
+            _ => "not-ported",
         };
         JsValue::Obj(object([("name", text(name)), ("status", text(status))]))
     });

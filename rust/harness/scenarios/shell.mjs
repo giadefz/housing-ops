@@ -14,7 +14,11 @@ const ported = [
 ];
 const commands = names.map((name) => ({
 	name,
-	status: ported.includes(name) ? "implemented" : "not-ported",
+	status: ported.includes(name)
+		? "implemented"
+		: name === "profile"
+			? "read-only"
+			: "not-ported",
 }));
 const envelope = { ok: true, version: 2, data: { commands } };
 const menu = `${JSON.stringify(envelope, null, 2)}\n`;

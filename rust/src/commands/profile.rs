@@ -1,6 +1,6 @@
 //! `profile get` and `profile digest`. Setting writes, so it stays with the TypeScript engine.
 
-use super::not_ported;
+use super::{digest, not_ported};
 use crate::cli::{Failure, ParsedArgs, object, text};
 use crate::jsval::JsValue;
 use crate::schema;
@@ -10,7 +10,7 @@ const SYNTAX: &str = "profile get [path] | profile set <path> <json-value> | pro
 
 pub(super) fn run(args: &ParsedArgs, workspace: &Workspace) -> Result<JsValue, Failure> {
     match args.rest.as_slice() {
-        [subcommand, ..] if subcommand == "digest" => Err(not_ported("profile digest")),
+        [subcommand, ..] if subcommand == "digest" => digest::build(workspace.database()?),
         [subcommand, rest @ ..] if subcommand == "get" => {
             let path = rest.first().filter(|path| !path.is_empty());
             get(workspace.database()?, path.map(String::as_str))

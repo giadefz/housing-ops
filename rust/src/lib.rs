@@ -1,4 +1,5 @@
 pub mod cli;
+mod clock;
 mod commands;
 mod instance;
 pub mod jsval;
