@@ -203,12 +203,13 @@ async function main() {
 		const exited = once(worker, "exit");
 		await once(worker, "message");
 		const start = performance.now();
+		let waited;
 		try {
 			read("queue");
+			waited = Math.round(performance.now() - start);
 		} finally {
 			await exited;
 		}
-		const waited = Math.round(performance.now() - start);
 		assert.ok(waited > hold / 2, `nothing to wait for: ${waited} ms`);
 		return `read after ${waited} ms, with the lock held for ${hold}`;
 	});

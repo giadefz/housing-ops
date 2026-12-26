@@ -1,4 +1,4 @@
-// node rust/harness/findings.mjs --ts-main <main.js> --work <empty folder>
+// node rust/harness/findings.mjs --ts-main <main.js> --work <dir>
 // Reproduces the behaviours listed in FINDINGS.md from the command line, with invented homes.
 // Each line says whether the engine under test still shows it.
 import { spawn, spawnSync } from "node:child_process";
@@ -30,7 +30,7 @@ const { values } = parseArgs({
 	options: { "ts-main": { type: "string" }, work: { type: "string" } },
 });
 const main = path.resolve(values["ts-main"]);
-const work = path.resolve(values.work);
+const work = path.join(path.resolve(values.work), "findings");
 const Database = createRequire(main)("better-sqlite3");
 const SELF = fileURLToPath(import.meta.url);
 

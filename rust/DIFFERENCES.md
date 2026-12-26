@@ -34,7 +34,8 @@ starts to answer the same.
 - **stderr.** An error is one line with no stack trace, start-up errors included.
 - **A database without the `config`, `members` or `member_profiles` table, or with a damaged
   `members` row.** The engine fails every command, because it reads them when it starts. Here only
-  the commands that need them fail.
+  the commands that need them fail: on such a database this program answers where the engine
+  refuses.
 
 ## What it does not read
 
