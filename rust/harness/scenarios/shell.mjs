@@ -4,7 +4,14 @@ const names =
 		"|",
 	);
 // The menu entries the port implements: add each command here when it is ported.
-const ported = ["version", "offer get <id>", "queue", "feed status"];
+const ported = [
+	"version",
+	"offer get <id>",
+	"config get",
+	"queue",
+	"feed status",
+	"provider list",
+];
 const commands = names.map((name) => ({
 	name,
 	status: ported.includes(name) ? "implemented" : "not-ported",

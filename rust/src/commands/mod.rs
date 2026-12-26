@@ -5,8 +5,10 @@ use crate::jsval::JsValue;
 use crate::store::{Database, Workspace};
 use rusqlite::Params;
 
+mod config;
 mod feed;
 mod offer;
+mod provider;
 mod queue;
 
 const MARKET_STATUSES: &str = "screened shortlisted rejected held let sold gone";
@@ -17,7 +19,14 @@ const MENU: &str = "version|validate|offer get <id>|scan [--provider id]|init --
     feed empty|verdict set|interact|profile|filter list|filter check <id>|provider list|\
     provider test <id>|publish now";
 /// The menu entries that run here: add each one when it is ported.
-const PORTED: [&str; 4] = ["version", "offer get <id>", "queue", "feed status"];
+const PORTED: [&str; 6] = [
+    "version",
+    "offer get <id>",
+    "config get",
+    "queue",
+    "feed status",
+    "provider list",
+];
 
 pub(crate) fn help() -> JsValue {
     let commands = MENU.split('|').map(|name| {
@@ -58,15 +67,10 @@ pub(crate) fn dispatch(
         "queue" => queue::list(args, workspace),
         "feed" => feed::run(args, workspace),
         "offer" => offer::run(args, workspace),
-        // With no database the TypeScript engine lists nothing.
-        "provider"
-            if workspace.database().is_err()
-                && args.rest.first().is_some_and(|word| word == "list") =>
-        {
-            Ok(JsValue::Arr(Vec::new()))
-        }
-        "validate" | "init" | "config" | "filter" | "provider" | "verdict" | "interact"
-        | "profile" | "publish" | "scan" => Err(not_ported(command)),
+        "config" => config::run(args, workspace),
+        "provider" => provider::run(args, workspace),
+        "validate" | "init" | "filter" | "verdict" | "interact" | "profile" | "publish"
+        | "scan" => Err(not_ported(command)),
         _ => {
             let message = format!("unknown command: {command}");
             Err(Failure::new("UNKNOWN_COMMAND", message)
