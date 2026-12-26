@@ -43,6 +43,10 @@ const instances = [
 	["auth block", `${base}auth:\n  clientId: abc\n`, strict],
 	["folded name", named(">-\n  Home"), strict],
 	["tab indent", base.replace("  - cli", "\t- cli"), code],
+	["duplicate key", `${base}name: Other\n`, code],
+	["date name", named("2026-01-01"), code],
+	["boolean name", named("true"), code],
+	["null name", named("null"), code],
 ];
 
 export default () => [

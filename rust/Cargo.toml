@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 ryu-js = "1.0.4"
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 [lints.rust]
 unsafe_code = "forbid"
