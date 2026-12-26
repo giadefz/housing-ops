@@ -1,5 +1,6 @@
 // Runs two programs with one command line on one copied workspace and compares everything.
 // compare.mjs --ts-main <f> --b <program|ts> --scenario <name> --work <dir> [--identical]
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -39,18 +40,37 @@ function shape(stdout, dropHint = false) {
 function outputs(mode, expect, a, b) {
 	const latin1 = (bytes) => bytes.toString("latin1");
 	const read = mode === "code" ? shape : latin1;
-	let [exit, wanted, got] = [a.exit, read(a.stdout), read(b.stdout)];
-	if (mode === "declared") {
-		exit = expect.exit;
-		const error = { code: expect.code, message: "*" };
-		const envelope = { ok: false, version: 2, error };
-		wanted = expect.stdout ?? JSON.stringify(envelope);
-		got = expect.stdout ? latin1(b.stdout) : shape(b.stdout, true);
-	}
+	if (mode !== "declared")
+		return [
+			["exit", a.exit, b.exit],
+			["stdout", read(a.stdout), read(b.stdout)],
+		];
+	const error = { code: expect.code, message: "*" };
+	const wanted = JSON.stringify({ ok: false, version: 2, error });
+	const got = expect.stdout ? latin1(b.stdout) : shape(b.stdout, true);
+	// A difference that is gone has to leave the list.
+	const answers = [a, b].map(
+		(run) => `${run.exit} ${shape(run.stdout, true)}`,
+	);
+	const gone = answers[0] === answers[1];
 	return [
-		["exit", exit, b.exit],
-		["stdout", wanted, got],
+		["exit", expect.exit, b.exit],
+		["stdout", expect.stdout ?? wanted, got],
+		["reference", "another answer", gone ? "the same" : "another answer"],
 	];
+}
+
+const sum = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+/** The bytes of the database. A reader may leave an empty WAL: that counts as none. */
+function files(root) {
+	const names = ["housing.db", "housing.db-wal"];
+	const lines = names.map((name) => {
+		const file = path.join(root, "data", name);
+		const bytes = fs.existsSync(file) ? fs.readFileSync(file) : "";
+		return `${name}: ${bytes.length} bytes, ${sum(bytes)}`;
+	});
+	return lines.join("\n");
 }
 
 export async function runScenario(options) {
@@ -80,7 +100,9 @@ export async function runScenario(options) {
 		// The reference may migrate, so TS against TS compares the two results.
 		let want = identical ? snapshot(root) : start;
 		restore();
+		const before = files(root);
 		const other = launch(b, args, settings);
+		const after = files(root);
 		let got = snapshot(root);
 		// A member created by a migration is stamped by SQLite's own clock.
 		if (identical && !start.includes("CREATE TABLE members")) {
@@ -94,6 +116,8 @@ export async function runScenario(options) {
 		if (step.warnings)
 			pairs.push(["warnings", warnings(a), warnings(other)]);
 		pairs.push(["database", want, got]);
+		// The engine moves the WAL into the database when it closes; a reader must not.
+		if (!identical) pairs.push(["files", before, after]);
 		const different = pairs.filter(([, left, right]) => left !== right);
 		const name = `${scenario}/${step.name}`;
 		total++;

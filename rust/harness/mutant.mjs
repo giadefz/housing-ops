@@ -39,6 +39,8 @@ const mutations = {
 		const touch = "UPDATE _migrations SET applied_at = applied_at || ' '";
 		new Database(file).exec(touch).close();
 	},
+	// Nothing to spoil: the engine itself moves the WAL into the database.
+	"wal-moved": () => {},
 };
 
 mutations[env.HOUSING_OPS_MUTANT]();

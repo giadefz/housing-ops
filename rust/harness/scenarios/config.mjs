@@ -1,6 +1,6 @@
 // Config, profile, providers and digest, with the start-up warnings.
 const paths =
-	" budget.max areas.0 areas.length zz_custom 7 nope budget..max toString";
+	" budget.max areas.0 areas.00 areas.length zz_custom 7 nope budget..max toString";
 const commands = [
 	"config get",
 	...paths.split(" ").map((path) => `profile get ${path}`.trim()),

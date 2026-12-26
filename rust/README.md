@@ -30,8 +30,9 @@ It needs Rust 1.89 or later and a C compiler: SQLite is compiled in.
 ## How we know it gives the same answers
 
 `harness/compare.mjs` runs two programs on the same copy of a workspace, with the clock and the
-UUIDs of the TypeScript engine frozen, and compares exit code, stdout byte for byte, and every row
-of every table before and after. The scenarios are `shell`, `reads` and `config`.
+UUIDs of the TypeScript engine frozen, and compares exit code and stdout byte for byte. It also
+checks that the Rust program leaves every row and every byte of the database as it was. The
+scenarios are `shell`, `reads` and `config`.
 
 ```sh
 npm ci && npm run build
@@ -44,10 +45,10 @@ node rust/harness/coexist.mjs --ts-main dist/adapters/primary/cli/main.js \
   --b rust/target/debug/housing-ops-rs --work /tmp/ho
 ```
 
-`selftest` breaks the output on purpose in eight ways and checks that each one is noticed.
-`coexist` reads while the TypeScript side is writing; with `--break 1` to `4` it spoils one of its
-own checks, which must then fail. `--b` can also be another build of the TypeScript engine: the
-same tool compares two versions of it.
+`selftest` breaks the output on purpose in nine ways and checks that each one is noticed.
+`coexist` reads while the TypeScript side is writing; with `--break 1` to `5` it spoils one of its
+own checks, which must then fail. With `--identical`, `--b` can be another build of the TypeScript
+engine: the same tool then compares two versions of it.
 
 Differences that are meant are in [DIFFERENCES.md](DIFFERENCES.md). What the work showed about the
 TypeScript engine is in [FINDINGS.md](FINDINGS.md).

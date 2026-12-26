@@ -37,11 +37,14 @@ const mutants = [
 	["extra-stdout-line", "shell", "stdout"],
 	["warning-dropped", "config", "warnings"],
 	["db-write", "reads", "database"],
+	["wal-moved", "reads", "files"],
 ];
 const b = fileURLToPath(new URL("./mutant.mjs", import.meta.url));
 for (const [name, scenario, channel] of mutants) {
 	const env = { HOUSING_OPS_MUTANT: name };
 	const options = { ...common, scenario, b, env, stopAtFirst: true };
+	// Two engines compared with each other may both move the WAL.
+	options.identical = channel !== "files";
 	const [seen] = (await runScenario(options)).failures;
 	const where = seen ? `${seen.name} (${seen.channels})` : "not detected";
 	report(seen?.channels === channel, `${name}: ${where}`);

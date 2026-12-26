@@ -55,9 +55,13 @@ const oddProfile = `{"zz_custom": {"b": 1, "2": []}, "7": "seven", "country": "i
 const oddConfig = `{"zz": 1, "publishers": {"version": 1.0}, "providers": {"zz": [], "version": 1,
 	"providers": [{"env": {"Z": "1", "10": "x", "2": "y"}, "command": "node", "zz": 1,
 	"markets": ["buy", "rent"], "country": "ie", "type": "process", "id": "odd"}]},
-	"pipeline": {"filters": [{"missing": "fail", "id": "size", "zz": 1}], "version": 1}}`;
+	"pipeline": {"filters": [{"missing": "fail", "id": "size", "zz": 1},
+	{"id": "budget", "enabled": false}], "version": 1}}`;
 const oneTooMany = `UPDATE config SET document =
 	json_set(document, '$.providers.providers[0].timeoutMs', 9007199254740992)`;
+// More distinct values than the digest lists.
+const likeAll = `INSERT INTO interactions (id, member_id, offer_id, action, created_at)
+	SELECT 'liked-' || id, 'local', id, 'favorited', fetched_at FROM offers`;
 
 function sql(root, statement, ...values) {
 	const database = new Database(path.join(root, "data", "housing.db"));
@@ -152,9 +156,18 @@ export function buildFixtures(tsMain, dir) {
 	sql(at("corrupt-config"), "UPDATE config SET document = '{broken'");
 	sql(at("odd"), "UPDATE member_profiles SET profile = ?", oddProfile);
 	sql(at("odd"), "UPDATE config SET document = ?", oddConfig);
+	sql(at("odd"), likeAll);
 	sql(at("unsafe-integer"), oneTooMany);
 	const corrupt = "UPDATE offers SET price = '{broken' WHERE id = ?";
 	sql(at("corrupt-offer"), corrupt, offerIds[0]);
+	// Copied while the writer is open: what a killed one leaves, rows only in the WAL.
+	copy("full", "writer");
+	const writer = new Database(at("writer", "data", "housing.db"));
+	writer.pragma("wal_autocheckpoint = 0");
+	writer.exec("UPDATE offers SET description = 'only in the WAL'");
+	const filter = (name) => !name.endsWith("-shm");
+	fs.cpSync(at("writer"), at("killed"), { recursive: true, filter });
+	writer.close();
 	copy("fresh", "schema0");
 	fs.rmSync(at("schema0", "data"), { recursive: true });
 	fs.mkdirSync(at("schema0", "data"));

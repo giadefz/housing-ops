@@ -53,6 +53,18 @@ const instances = [
 	["unknown key", `${base}colour: red\n`, strict],
 	["auth block", `${base}auth:\n  clientId: abc\n`, strict],
 	["folded name", named(">-\n  Home"), strict],
+	["document markers", `---\n${base}...\n`, strict],
+	[
+		"one map in braces",
+		"{version: 1, name: Home, country: ie, market: rent}\n",
+		strict,
+	],
+	["space before a colon", base.replace("name:", "name :"), strict],
+	[
+		"comment stuck to a list",
+		base.replace("\n  - cli", " [cli]#note"),
+		strict,
+	],
 	["tab indent", base.replace("  - cli", "\t- cli"), code],
 	["duplicate key", `${base}name: Other\n`, code],
 	["date name", named("2026-01-01"), code],

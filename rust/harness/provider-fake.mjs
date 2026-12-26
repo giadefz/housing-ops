@@ -13,7 +13,7 @@ a3|2100.5||,"extra":{"big":9007199254740993,"huge":1e21,"tiny":1e-7,"minus":-0,"
 a4|1550||,"description":"cut \ud83d","bedrooms":1
 a5|1650|5 Nowhere Quay, Dún Laoghaire|,"description":"café è 🏠","extra":{"eircode":"A96 X0X0"}
 a6|1850||,"description":"t\tb\u0007d\u007f s\u2028e"
-a8|1950||,"images":["https://example.com/a8.jpg"],"posted_at":"2026-01-01","extra":{"sizeSqft":500.5}
+a8|1950||,"images":["https://example.com/a8.jpg"],"posted_at":"2026-01-01","extra":{"sizeSqft":866.5}
 a9|9999
 a10|1500||,"bedrooms":5
 a11|1750
@@ -31,7 +31,7 @@ const other = Array.from({ length: second ? 13 : 12 }, (_, i) =>
 		`b${i + 1}`,
 		(amounts[i] ?? 1100) + (second && i === 1 ? 50 : 0),
 		`${i + 1} Placeholder Lane, Stoneybatter`,
-		`,"bedrooms":${1 + (i % 3)},"extra":{"propertyType":"${types[i % 6]}","floorAreaSqM":${40 + i},"ber":"${"ABC"[i % 3]}"}`,
+		`,"bedrooms":${1 + (i % 3)},"extra":{"propertyType":"${types[i % 6]}","floorAreaSqM":${40 + i},"ber":"${"ABCDEFG"[i % 7]}"}`,
 	]),
 );
 

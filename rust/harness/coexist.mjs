@@ -1,5 +1,5 @@
 // The Rust reader next to a program that keeps the database open and writes to it.
-// coexist.mjs --ts-main <f> --b <program> --work <dir> [--break 1|2|3|4]
+// coexist.mjs --ts-main <f> --b <program> --work <dir> [--break 1|2|3|4|5]
 // --break rigs one probe, which must then fail.
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -48,6 +48,16 @@ function writer({ root, offer, split, shared }) {
 		Atomics.store(shared, 1, n);
 		if (n === 1) threads.parentPort.postMessage("writing");
 	}
+	db.close();
+}
+
+/** Probe 5: keeps everybody else out for a while, as an engine does while it closes. */
+function locker({ root, hold }) {
+	const db = database(root);
+	db.pragma("locking_mode = EXCLUSIVE");
+	db.exec("BEGIN EXCLUSIVE; COMMIT");
+	threads.parentPort.postMessage("locked");
+	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, hold);
 	db.close();
 }
 
@@ -185,7 +195,25 @@ async function main() {
 		assert.equal(state, "ok true true 0", "integrity dump file wal");
 		return `integrity ok, dump as expected; left in data: ${left.join(", ")}`;
 	});
+
+	await probe("5 waits-for-a-lock", async () => {
+		const hold = values.break === "5" ? 9000 : 1000;
+		const workerData = { root, hold };
+		const worker = new threads.Worker(import.meta.filename, { workerData });
+		const exited = once(worker, "exit");
+		await once(worker, "message");
+		const start = performance.now();
+		try {
+			read("queue");
+		} finally {
+			await exited;
+		}
+		const waited = Math.round(performance.now() - start);
+		assert.ok(waited > hold / 2, `nothing to wait for: ${waited} ms`);
+		return `read after ${waited} ms, with the lock held for ${hold}`;
+	});
 }
 
 if (threads.isMainThread) await main();
+else if (threads.workerData.hold) locker(threads.workerData);
 else writer(threads.workerData);
