@@ -29,10 +29,6 @@ impl<'a> Workspace<'a> {
         Ok(Self { root, database })
     }
 
-    pub(crate) fn is_initialized(&self) -> bool {
-        self.database.is_some()
-    }
-
     pub(crate) fn database(&self) -> Result<&Database, Failure> {
         self.database.as_ref().ok_or_else(|| {
             let root = self.root.display();
@@ -110,16 +106,16 @@ impl Database {
 /// What a column must hold to be read.
 pub(crate) enum Kind {
     Text,
+    /// Text that is checked and left out of the result.
+    Unlisted,
     Number,
     /// Text holding a JSON document.
     Json,
-    OneOf(&'static [&'static str]),
+    /// One of the words, separated by spaces.
+    OneOf(&'static str),
     /// NULL is allowed, and the result then omits the member.
     Nullable(&'static Kind),
 }
-
-/// Column, member of the result (empty: checked only) and kind.
-pub(crate) type Column = (&'static str, &'static str, Kind);
 
 pub(crate) fn corrupt(table: &str, column: &str, reason: impl Display) -> Failure {
     let message = format!("corrupt {table} record: {column}: {reason}");
@@ -135,33 +131,38 @@ pub(crate) fn field(
 ) -> Result<Option<JsValue>, Failure> {
     let refused = || corrupt(table, column, "unexpected value");
     let value = row.get(column).ok_or_else(refused)?;
-    match (kind, value) {
-        (Kind::Nullable(_), JsValue::Null) => Ok(None),
-        (Kind::Nullable(inner), _) => field(row, table, column, inner),
-        (Kind::Text, JsValue::Str(_)) => Ok(Some(value.clone())),
-        (Kind::OneOf(known), JsValue::Str(s)) if s.as_str().is_some_and(|s| known.contains(&s)) => {
-            Ok(Some(value.clone()))
+    let fits = match (kind, value) {
+        (Kind::Nullable(_), JsValue::Null) => return Ok(None),
+        (Kind::Nullable(inner), _) => return field(row, table, column, inner),
+        (Kind::Json, JsValue::Str(s)) => {
+            let document = jsval::parse(&s.to_lossy());
+            return document
+                .map(Some)
+                .map_err(|error| corrupt(table, column, error));
         }
-        (Kind::Number, JsValue::Num(n)) if n.is_finite() => Ok(Some(value.clone())),
-        (Kind::Json, JsValue::Str(s)) => jsval::parse(&s.to_lossy())
-            .map(Some)
-            .map_err(|error| corrupt(table, column, error)),
-        _ => Err(refused()),
-    }
+        (Kind::Unlisted, JsValue::Str(_)) => return Ok(None),
+        (Kind::Text, JsValue::Str(_)) => true,
+        (Kind::OneOf(words), JsValue::Str(s)) => words.split(' ').any(|w| s.as_str() == Some(w)),
+        (Kind::Number, JsValue::Num(n)) => n.is_finite(),
+        _ => false,
+    };
+    fits.then(|| Some(value.clone())).ok_or_else(refused)
 }
 
-/// Checks the columns of a row and appends their members in the listed order.
+/// Checks every column of a row, text unless `kinds` says otherwise, and keeps the order.
 pub(crate) fn record(
-    out: &mut JsObject,
     table: &str,
     row: &JsObject,
-    columns: &[Column],
-) -> Result<(), Failure> {
-    for (column, member, kind) in columns {
-        let value = field(row, table, column, kind)?;
-        if let Some(value) = value.filter(|_| !member.is_empty()) {
-            out.set(JsString::from_str(member), value);
+    kinds: &[(&str, Kind)],
+) -> Result<JsObject, Failure> {
+    let mut out = JsObject::new();
+    for (name, _) in row.iter() {
+        let column = name.to_lossy();
+        let kind = kinds.iter().find(|(member, _)| *member == column);
+        let kind = kind.map_or(&Kind::Text, |(_, kind)| kind);
+        if let Some(value) = field(row, table, &column, kind)? {
+            out.set(name.clone(), value);
         }
     }
-    Ok(())
+    Ok(out)
 }

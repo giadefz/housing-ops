@@ -9,51 +9,18 @@ mod feed;
 mod offer;
 mod queue;
 
-const MARKET_STATUSES: [&str; 7] = [
-    "screened",
-    "shortlisted",
-    "rejected",
-    "held",
-    "let",
-    "sold",
-    "gone",
-];
-const USER_STATUSES: [&str; 6] = [
-    "none",
-    "viewed",
-    "favorited",
-    "viewing_requested",
-    "visited",
-    "rejected_by_user",
-];
+const MARKET_STATUSES: &str = "screened shortlisted rejected held let sold gone";
+const USER_STATUSES: &str = "none viewed favorited viewing_requested visited rejected_by_user";
 
-const MENU: [&str; 20] = [
-    "version",
-    "validate",
-    "offer get <id>",
-    "scan [--provider id]",
-    "init --file <file>",
-    "config get",
-    "config set <file>",
-    "config import [--name <name>]",
-    "queue",
-    "feed status",
-    "feed fill",
-    "feed empty",
-    "verdict set",
-    "interact",
-    "profile",
-    "filter list",
-    "filter check <id>",
-    "provider list",
-    "provider test <id>",
-    "publish now",
-];
+const MENU: &str = "version|validate|offer get <id>|scan [--provider id]|init --file <file>|\
+    config get|config set <file>|config import [--name <name>]|queue|feed status|feed fill|\
+    feed empty|verdict set|interact|profile|filter list|filter check <id>|provider list|\
+    provider test <id>|publish now";
 /// The menu entries that run here: add each one when it is ported.
 const PORTED: [&str; 4] = ["version", "offer get <id>", "queue", "feed status"];
 
 pub(crate) fn help() -> JsValue {
-    let commands = MENU.map(|name| {
+    let commands = MENU.split('|').map(|name| {
         let status = if PORTED.contains(&name) {
             "implemented"
         } else {
@@ -61,7 +28,7 @@ pub(crate) fn help() -> JsValue {
         };
         JsValue::Obj(object([("name", text(name)), ("status", text(status))]))
     });
-    JsValue::Obj(object([("commands", JsValue::Arr(commands.into()))]))
+    JsValue::Obj(object([("commands", JsValue::Arr(commands.collect()))]))
 }
 
 /// A `SELECT COUNT(*) AS count` query.
@@ -93,7 +60,7 @@ pub(crate) fn dispatch(
         "offer" => offer::run(args, workspace),
         // With no database the TypeScript engine lists nothing.
         "provider"
-            if !workspace.is_initialized()
+            if workspace.database().is_err()
                 && args.rest.first().is_some_and(|word| word == "list") =>
         {
             Ok(JsValue::Arr(Vec::new()))

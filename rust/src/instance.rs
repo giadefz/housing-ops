@@ -25,13 +25,13 @@ pub(crate) fn check(root: &Path) -> Result<(), Failure> {
             .hint("run housing-ops validate")
             .logged("ConfigError")
     })?;
-    if interfaces.iter().any(|name| name == "cli") {
-        return Ok(());
-    }
-    let message = "interface cli is not enabled in instance.yml";
-    Err(Failure::new("INTERFACE_DISABLED", message)
-        .hint("enable it in instance.yml")
-        .logged("InterfaceDisabledError"))
+    let enabled = interfaces.iter().any(|name| name == "cli");
+    enabled.then_some(()).ok_or_else(|| {
+        let message = "interface cli is not enabled in instance.yml";
+        Failure::new("INTERFACE_DISABLED", message)
+            .hint("enable it in instance.yml")
+            .logged("InterfaceDisabledError")
+    })
 }
 
 /// The enabled interfaces of a valid file.
@@ -103,13 +103,12 @@ fn read(text: &str) -> Result<Vec<String>, String> {
 /// The text before a comment, without the spaces around it.
 fn bare(text: &str) -> &str {
     let text = text.trim_start_matches(' ');
-    if text.starts_with('#') {
-        return "";
-    }
-    text.split(" #")
-        .next()
-        .unwrap_or_default()
-        .trim_end_matches(' ')
+    let comment = if text.starts_with('#') {
+        Some(0)
+    } else {
+        text.find(" #")
+    };
+    text[..comment.unwrap_or(text.len())].trim_end_matches(' ')
 }
 
 /// One string on one line: quoted, or plain and starting with a letter.
@@ -125,25 +124,18 @@ fn string(text: &str) -> Result<String, String> {
         return Ok(plain.to_owned());
     };
     let inside = &text[1..];
-    let mut out = String::new();
-    let mut chars = inside.char_indices().peekable();
-    while let Some((at, c)) = chars.next() {
-        if c == '\\' && quote == '"' {
-            break;
-        }
-        if c != quote {
-            out.push(c);
-        } else if quote == '\'' && chars.next_if(|&(_, next)| next == '\'').is_some() {
-            out.push('\'');
-        } else {
-            let after = &inside[at + 1..];
-            let clean = after.is_empty() || (after.starts_with(' ') && bare(after).is_empty());
-            return if clean && !out.is_empty() {
-                Ok(out)
-            } else {
-                refused()
-            };
-        }
+    // Hiding the pairs that stand for one single quote leaves the closing quote.
+    let Some(end) = inside.replace("''", "\0\0").find(quote) else {
+        return refused();
+    };
+    let (body, after) = (&inside[..end], &inside[end + 1..]);
+    let clean = after.is_empty() || (after.starts_with(' ') && bare(after).is_empty());
+    let escaped = quote == '"' && body.contains('\\');
+    if !clean || escaped || body.is_empty() {
+        return refused();
     }
-    refused()
+    Ok(match quote {
+        '\'' => body.replace("''", "'"),
+        _ => body.to_owned(),
+    })
 }
