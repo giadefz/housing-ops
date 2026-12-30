@@ -38,6 +38,12 @@ function paint(card: HTMLElement, dx: number, dy: number): void {
 	card.style.setProperty("--like", up > 0 ? "0" : clamp(dx));
 	card.style.setProperty("--pass", up > 0 ? "0" : clamp(-dx));
 	card.style.setProperty("--favourite", clamp(up));
+	// The card underneath and the buttons follow the same pull.
+	const around = card.closest<HTMLElement>(".explore")!.style;
+	around.setProperty("--pull", clamp(Math.max(Math.abs(dx), up)));
+	around.setProperty("--pull-like", up > 0 ? "0" : clamp(dx));
+	around.setProperty("--pull-pass", up > 0 ? "0" : clamp(-dx));
+	around.setProperty("--pull-favourite", clamp(up));
 }
 
 function release(card: HTMLElement): void {
@@ -89,6 +95,7 @@ export function useSwipe(
 
 		const finish = () => {
 			drag = null;
+			root.closest(".explore")!.removeAttribute("style");
 			window.removeEventListener("pointermove", move);
 			window.removeEventListener("pointerup", up);
 			window.removeEventListener("pointercancel", abort);

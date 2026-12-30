@@ -77,6 +77,11 @@ export function specsOf(home: Home): string {
 		.join(" • ");
 }
 
+/** "Anna", "Anna and Bob", "Anna, Bob and Carl". */
+export function namesOf(people: { name: string }[]): string {
+	return new Intl.ListFormat("en-IE").format(people.map((p) => p.name));
+}
+
 /** Listing links come from strangers: only web addresses are allowed through. */
 export function safeUrl(url: string | undefined): string | undefined {
 	if (!url) return undefined;

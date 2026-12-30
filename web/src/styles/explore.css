@@ -80,7 +80,9 @@
 
 .card.under {
 	z-index: 1;
-	transform: translateY(9px) scale(0.955);
+	/* It comes forward as the card above is pulled away. */
+	transform: translateY(calc(9px * (1 - var(--pull, 0))))
+		scale(calc(0.955 + 0.045 * var(--pull, 0)));
 }
 
 .card.top {
@@ -384,10 +386,33 @@
 	transition: transform 0.12s;
 }
 
+/* The button of the vote in the making fills up under the finger. */
 .disc {
 	width: 60px;
 	height: 60px;
-	color: var(--ink);
+	background: color-mix(in srgb, var(--ink) calc(var(--on) * 100%), #fff);
+	color: color-mix(in srgb, #fff calc(var(--on) * 100%), var(--ink));
+	transform: scale(calc(1 + 0.14 * var(--on)));
+}
+
+.voted-pass .pass .disc,
+.voted-favourite .star .disc,
+.voted-like .heart .disc {
+	animation: pop 0.36s ease-out;
+}
+
+@keyframes pop {
+	0% {
+		background: var(--ink);
+		box-shadow: 0 0 0 0 var(--ink);
+		color: #fff;
+	}
+	40% {
+		transform: scale(1.18);
+	}
+	100% {
+		box-shadow: 0 0 0 18px transparent;
+	}
 }
 
 .round.small {
@@ -418,16 +443,19 @@
 }
 
 .pass {
+	--on: var(--pull-pass, 0);
 	--ink: #e5383b;
 	--tint: #fecaca;
 }
 
 .star {
+	--on: var(--pull-favourite, 0);
 	--ink: #2f7de8;
 	--tint: #bfdbfe;
 }
 
 .heart {
+	--on: var(--pull-like, 0);
 	--ink: #10a873;
 	--tint: #a7f3d0;
 }
@@ -464,7 +492,7 @@
 nav {
 	display: grid;
 	flex: none;
-	grid-template-columns: repeat(4, 1fr);
+	grid-template-columns: repeat(3, 1fr);
 	padding-bottom: var(--safe-bottom);
 	border-top: 1px solid var(--line);
 	background: #fff;

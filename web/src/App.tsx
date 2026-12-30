@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { placeLabel, priceLabel, titleOf } from "./model/format";
-import type { Deck, DeckCard, Digest, ProfileDraft } from "./model/types";
+import type {
+	Choice,
+	Deck,
+	DeckCard,
+	Digest,
+	ProfileDraft,
+} from "./model/types";
 import { DetailsSheet } from "./screens/DetailsSheet";
 import { Explore, type Leaving } from "./screens/Explore";
+import { Matches } from "./screens/Matches";
+import { MatchScreen } from "./screens/MatchScreen";
 import { NavBar, type Tab } from "./screens/NavBar";
 import { Profile } from "./screens/Profile";
 import { ProfileSetup } from "./screens/ProfileSetup";
@@ -11,6 +19,7 @@ import type { Action } from "./ui/HomeCard";
 import { Logo } from "./ui/Logo";
 import { useBackLayers } from "./ui/useBackLayers";
 import { useKeptFocus } from "./ui/useKeptFocus";
+import { useMatches } from "./ui/useMatches";
 import { useReducedMotion } from "./ui/useReducedMotion";
 
 /** A second press this soon is a double tap, not a second vote. */
@@ -31,7 +40,15 @@ export function App({ source }: { source: HomeSource }) {
 	const [tab, setTab] = useState<Tab>("explore");
 	const [sheet, setSheet] = useState<DeckCard | null>(null);
 	const [leaving, setLeaving] = useState<Leaving[]>([]);
-	const [, setDragging] = useState(false);
+	const [dragging, setDragging] = useState(false);
+	const { matches, news, celebrate } = useMatches(source);
+	const [lastVote, setLastVote] = useState<{
+		card: DeckCard;
+		action: Choice;
+	} | null>(null);
+	/** The card an undo has just brought back, and the vote it left with. */
+	const [returned, setReturned] = useState<typeof lastVote>(null);
+	const [toast, setToast] = useState<string>();
 	const [notice, setNotice] = useState("");
 	const [error, setError] = useState<string>();
 	const [needsProfile, setNeedsProfile] = useState(false);
@@ -43,6 +60,8 @@ export function App({ source }: { source: HomeSource }) {
 	const pinned = useRef<string>(undefined);
 	/** Homes with a vote on its way: a stale deck must not bring them back. */
 	const inFlight = useRef(new Set<string>());
+	/** The card an undo brought back: it stays on top until it is voted again. */
+	const undone = useRef<DeckCard>(undefined);
 	const latestRefresh = useRef(0);
 	const quietUntil = useRef(0);
 
@@ -67,6 +86,7 @@ export function App({ source }: { source: HomeSource }) {
 				(card) => card.home.id === pinned.current,
 			);
 			if (held > 0) cards.unshift(...cards.splice(held, 1));
+			else if (held < 0 && undone.current) cards.unshift(undone.current);
 			show({ ...next, cards });
 			setDigest(who);
 			setNeedsProfile(false);
@@ -95,6 +115,31 @@ export function App({ source }: { source: HomeSource }) {
 		setLeaving((all) => all.filter((entry) => entry.key !== key));
 	}, []);
 
+	/** Something went wrong: said to the eye and to a screen reader. */
+	const warn = useCallback((text: string) => {
+		setToast(text);
+		setNotice(text);
+	}, []);
+
+	useEffect(() => {
+		if (!toast) return;
+		const timer = setTimeout(() => setToast(undefined), 2600);
+		return () => clearTimeout(timer);
+	}, [toast]);
+
+	/** Brings a card back on top, from the side it left by. */
+	const putBack = useCallback(
+		(from: { card: DeckCard; action: Choice }) => {
+			const { card } = from;
+			const other = (entry: DeckCard) => entry.home.id !== card.home.id;
+			undone.current = card;
+			setReturned(from);
+			setLeaving((all) => all.filter((entry) => other(entry.card)));
+			show({ cards: [card, ...shown.current!.cards.filter(other)] });
+		},
+		[show],
+	);
+
 	const vote = useCallback(
 		async (action: Action) => {
 			const current = shown.current;
@@ -104,6 +149,10 @@ export function App({ source }: { source: HomeSource }) {
 			const next = current.cards[1];
 			const key = newKey();
 			inFlight.current.add(id);
+			undone.current = undefined;
+			setReturned(null);
+			setLastVote({ card: top, action });
+			navigator.vibrate?.(12);
 			show({ ...current, cards: current.cards.slice(1) });
 			if (!reducedMotion) {
 				setLeaving((all) => [...all, { card: top, action, key }]);
@@ -116,16 +165,34 @@ export function App({ source }: { source: HomeSource }) {
 						: "No more homes to see."),
 			);
 			try {
-				await source.vote(id, action);
+				await source.vote(top, action);
 			} catch {
-				setNotice("That vote was not saved. Please try again.");
+				setLastVote(null);
+				putBack({ card: top, action });
+				warn("That vote was not saved. Please try again.");
 			} finally {
 				inFlight.current.delete(id);
 				await refresh();
 			}
 		},
-		[reducedMotion, source, refresh, show, gone],
+		[reducedMotion, source, refresh, show, gone, warn, putBack],
 	);
+
+	const undo = useCallback(async () => {
+		if (!lastVote || !shown.current) return;
+		const { card } = lastVote;
+		setLastVote(null);
+		putBack(lastVote);
+		setNotice(`Vote removed. Back to ${titleOf(card.home)}.`);
+		try {
+			await source.undo(card);
+		} catch {
+			undone.current = undefined;
+			setLastVote((later) => later ?? lastVote);
+			warn("That vote was not removed. Please try again.");
+			await refresh();
+		}
+	}, [lastVote, source, refresh, warn, putBack]);
 
 	// Timed by when the press happened, not by when a busy phone got round to it.
 	const guarded = useCallback((at: number, action: () => void) => {
@@ -136,7 +203,7 @@ export function App({ source }: { source: HomeSource }) {
 
 	const requestViewing = useCallback(
 		async (card: DeckCard) => {
-			await source.requestViewing(card.home.id);
+			await source.requestViewing(card);
 			setSheet({ ...card, viewingRequested: true });
 			setNotice(`Viewing requested: ${titleOf(card.home)}.`);
 			void refresh();
@@ -154,7 +221,17 @@ export function App({ source }: { source: HomeSource }) {
 	);
 
 	const closeSheet = useCallback(() => setSheet(null), []);
-	useBackLayers(sheet ? 1 : 0, () => closeSheet());
+
+	// The match screen waits until no finger is on a card.
+	const fresh = dragging ? undefined : news[0];
+	const match = matches.find(({ card }) => card.home.id === sheet?.home.id);
+	// Bottom to top: the phone's "back" closes from the top.
+	const layers = [sheet && closeSheet, fresh && celebrate].filter(
+		(close) => !!close,
+	);
+	useBackLayers(layers.length, (keep) =>
+		layers.slice(keep).forEach((close) => close()),
+	);
 
 	const header = (
 		<header>
@@ -208,7 +285,7 @@ export function App({ source }: { source: HomeSource }) {
 			</div>
 		);
 
-	const modal = sheet !== null;
+	const modal = layers.length > 0;
 
 	return (
 		<div class="app">
@@ -218,26 +295,61 @@ export function App({ source }: { source: HomeSource }) {
 					<Explore
 						deck={deck}
 						leaving={leaving}
+						returned={returned}
+						canUndo={lastVote !== null}
 						blocked={modal}
 						onVote={vote}
 						onPress={(action, at) =>
 							guarded(at, () => void vote(action))
 						}
+						onUndo={(at) => guarded(at, () => void undo())}
 						onDetails={setSheet}
 						onGone={gone}
 						onDragging={setDragging}
 						onRefresh={() => void refresh()}
 					/>
 				)}
+				{tab === "matches" && (
+					<Matches
+						matches={matches}
+						onOpen={(match) => setSheet(match.card)}
+						onExplore={() => setTab("explore")}
+					/>
+				)}
 				{tab === "profile" && <Profile digest={digest} />}
-				<NavBar tab={tab} onTab={setTab} />
+				<NavBar tab={tab} matches={matches.length} onTab={setTab} />
 			</div>
 			{sheet && (
 				<DetailsSheet
-					card={sheet}
+					card={match?.card ?? sheet}
+					match={match}
 					onClose={closeSheet}
 					onRequestViewing={() => requestViewing(sheet)}
+					onEnd={() => {
+						closeSheet();
+						source
+							.vote(sheet, "pass")
+							.catch(() =>
+								warn("That was not saved. Please try again."),
+							);
+					}}
 				/>
+			)}
+			{fresh && (
+				<MatchScreen
+					match={fresh}
+					others={news.length - 1}
+					onOpen={() => {
+						celebrate();
+						setSheet(fresh.card);
+					}}
+					onClose={celebrate}
+				/>
+			)}
+			{toast && (
+				<p class="toast problem" aria-hidden="true">
+					{toast}
+				</p>
 			)}
 			<p class="sr-only" role="status">
 				{notice}

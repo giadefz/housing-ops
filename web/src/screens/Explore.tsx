@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Choice, Deck, DeckCard } from "../model/types";
 import { HomeCard, type Action } from "../ui/HomeCard";
-import { CrossIcon, HeartIcon, StarIcon } from "../ui/Icons";
+import { CrossIcon, HeartIcon, RewindIcon, StarIcon } from "../ui/Icons";
 import { Logo } from "../ui/Logo";
 import { useSwipe } from "../ui/useSwipe";
 
@@ -14,11 +14,15 @@ export interface Leaving {
 interface Props {
 	deck: Deck;
 	leaving: Leaving[];
+	/** The card an undo has just brought back, and the vote it left with. */
+	returned: { card: DeckCard; action: Action } | null;
+	canUndo: boolean;
 	/** True while a sheet is on top. */
 	blocked: boolean;
 	onVote: (action: Action) => void;
 	/** A button or a key: the same as `onVote`, guarded against double presses. */
 	onPress: (action: Action, at: number) => void;
+	onUndo: (at: number) => void;
 	onDetails: (card: DeckCard) => void;
 	onGone: (key: string) => void;
 	onDragging: (dragging: boolean) => void;
@@ -32,7 +36,11 @@ const KEYS: Record<string, Action> = {
 };
 
 export function Explore(props: Props) {
-	const { deck, leaving, blocked } = props;
+	const { deck, leaving, returned, blocked } = props;
+	/** The button that has just voted, for as long as it pops. */
+	const [popped, setPopped] = useState<Action | null>(null);
+	const lastLeft = leaving.at(-1);
+	useEffect(() => setPopped(lastLeft?.action ?? null), [lastLeft?.key]);
 	const stack = useRef<HTMLDivElement>(null);
 	const [top, next] = deck.cards;
 	const latest = useRef(props);
@@ -60,10 +68,12 @@ export function Explore(props: Props) {
 			const enter =
 				event.key === "Enter" &&
 				!(event.target as Element).closest("button, a");
-			if (!action && !enter) return;
+			const undo = event.key === "z" || event.key === "Z";
+			if (!action && !undo && !enter) return;
 			event.preventDefault();
 			if (event.repeat) return;
 			if (action) now.onPress(action, event.timeStamp);
+			else if (undo) now.onUndo(event.timeStamp);
 			else if (now.deck.cards[0]) now.onDetails(now.deck.cards[0]);
 		};
 		window.addEventListener("keydown", onKey);
@@ -73,7 +83,18 @@ export function Explore(props: Props) {
 	// The card under, the card on top, and the ones still flying away.
 	const layers = [
 		...(next ? [{ card: next, role: "under" as const }] : []),
-		...(top ? [{ card: top, role: "top" as const }] : []),
+		...(top
+			? [
+					{
+						card: top,
+						role: "top" as const,
+						action:
+							returned?.card.home.id === top.home.id
+								? returned.action
+								: undefined,
+					},
+				]
+			: []),
 		...leaving.map((l) => ({
 			card: l.card,
 			role: "leaving" as const,
@@ -85,7 +106,10 @@ export function Explore(props: Props) {
 	const none = !top || blocked;
 
 	return (
-		<main class="explore">
+		<main
+			class={popped ? `explore voted-${popped}` : "explore"}
+			onAnimationEnd={(e) => e.animationName === "pop" && setPopped(null)}
+		>
 			<div class="stack" ref={stack}>
 				{!top && (
 					<div class="done">
@@ -119,6 +143,16 @@ export function Explore(props: Props) {
 				))}
 			</div>
 			<div class="actions" role="group" aria-label="Vote">
+				<button
+					type="button"
+					class="round small rewind"
+					aria-label="Undo the last vote"
+					aria-keyshortcuts="Z"
+					disabled={!props.canUndo || blocked}
+					onClick={(e) => props.onUndo(e.timeStamp)}
+				>
+					<RewindIcon size={24} />
+				</button>
 				<button
 					type="button"
 					class="round pass"

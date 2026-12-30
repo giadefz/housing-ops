@@ -1,16 +1,23 @@
-import { HomeIcon, UserIcon } from "../ui/Icons";
+import { HeartIcon, HomeIcon, UserIcon } from "../ui/Icons";
 
-export type Tab = "explore" | "profile";
+export type Tab = "explore" | "matches" | "profile";
 
 export function NavBar({
 	tab,
+	matches,
 	onTab,
 }: {
 	tab: Tab;
+	matches: number;
 	onTab: (tab: Tab) => void;
 }) {
 	const items = [
 		{ id: "explore", label: "Explore", icon: <HomeIcon /> },
+		{
+			id: "matches",
+			label: `Matches (${matches})`,
+			icon: <HeartIcon outline />,
+		},
 		{ id: "profile", label: "Profile", icon: <UserIcon /> },
 	] as const;
 	return (

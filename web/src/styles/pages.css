@@ -356,3 +356,25 @@
 .setup-form .primary {
 	margin-top: 14px;
 }
+
+.page > *,
+.grid li {
+	animation: enter 0.3s ease-out both;
+}
+
+.grid li:nth-child(n + 3) {
+	animation-delay: 0.06s;
+}
+
+@keyframes enter {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+}
+
+/* A problem is said whole, on as many lines as it takes. */
+.toast.problem {
+	border-radius: 18px;
+	white-space: normal;
+}

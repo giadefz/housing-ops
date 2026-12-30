@@ -1,25 +1,32 @@
 import { useState } from "preact/hooks";
 import {
 	marketLabel,
+	namesOf,
 	placeLabel,
 	priceLabel,
 	safeUrl,
 	specsOf,
 	titleOf,
 } from "../model/format";
-import type { DeckCard } from "../model/types";
+import type { DeckCard, Match } from "../model/types";
 import { Dialog } from "../ui/Dialog";
 import { CloseIcon, ExternalIcon } from "../ui/Icons";
 import { Picture } from "../ui/Picture";
 
 export function DetailsSheet({
 	card,
+	match,
 	onClose,
 	onRequestViewing,
+	onEnd,
 }: {
 	card: DeckCard;
+	/** Present when somebody else likes this home too. */
+	match?: Match;
 	onClose: () => void;
 	onRequestViewing: () => Promise<void>;
+	/** Takes my like back, which ends the match. */
+	onEnd: () => void;
 }) {
 	const { home, viewingRequested } = card;
 	const [requesting, setRequesting] = useState(false);
@@ -36,6 +43,8 @@ export function DetailsSheet({
 			? []
 			: ([["Floor", String(home.floor)]] as [string, string][])),
 	];
+	const asking = match?.likedBy.filter((p) => p.viewingRequested) ?? [];
+
 	return (
 		<div
 			class="scrim"
@@ -69,6 +78,16 @@ export function DetailsSheet({
 					</p>
 					<h2>{title}</h2>
 					<p class="specs">{specsOf(home)}</p>
+					{match && (
+						<p class="strip">
+							{match.closed
+								? "This home is off the market."
+								: `You and ${namesOf(match.likedBy)} like this home.`}
+							{!match.closed &&
+								asking.length > 0 &&
+								` ${namesOf(asking)} asked for a viewing.`}
+						</p>
+					)}
 					{home.photos[0]?.placeholder && (
 						<p class="hint">
 							This listing has no photos yet: the picture is a
@@ -93,37 +112,52 @@ export function DetailsSheet({
 						))}
 					</dl>
 					<p class="description">{home.description}</p>
-					{url && (
-						<a
-							class="secondary"
-							href={url}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							Open listing <ExternalIcon size={20} />
-						</a>
-					)}
-					<button
-						type="button"
-						class="primary"
-						disabled={requested || requesting}
-						onClick={() => {
-							setRequesting(true);
-							setError(undefined);
-							void onRequestViewing()
-								.then(() => setRequested(true))
-								.catch((reason: unknown) =>
-									setError(
-										reason instanceof Error
-											? reason.message
-											: "Could not request a viewing",
-									),
-								)
-								.finally(() => setRequesting(false));
-						}}
-					>
-						{requested ? "Viewing requested" : "Request viewing"}
-					</button>
+					<div class="sheet-actions">
+						{url && (
+							<a
+								class="secondary"
+								href={url}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								Open listing <ExternalIcon size={20} />
+							</a>
+						)}
+						{!match?.closed && (
+							<button
+								type="button"
+								class="primary"
+								disabled={requested || requesting}
+								onClick={() => {
+									setRequesting(true);
+									setError(undefined);
+									void onRequestViewing()
+										.then(() => setRequested(true))
+										.catch((reason: unknown) =>
+											setError(
+												reason instanceof Error
+													? reason.message
+													: "Could not request a viewing",
+											),
+										)
+										.finally(() => setRequesting(false));
+								}}
+							>
+								{requested
+									? "Viewing requested"
+									: "Request viewing"}
+							</button>
+						)}
+						{match && !match.closed && (
+							<button
+								type="button"
+								class="secondary"
+								onClick={onEnd}
+							>
+								Not for me any more
+							</button>
+						)}
+					</div>
 					{error && <p class="hint">{error}</p>}
 				</div>
 			</Dialog>

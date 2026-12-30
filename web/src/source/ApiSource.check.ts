@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import type { DeckCard } from "../model/types";
 import { ApiSource } from "./ApiSource";
 import { ProfileMissingError } from "./HomeSource";
 
@@ -133,7 +134,10 @@ describe("ApiSource", () => {
 		expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
 			"GET /me/feed",
 			"POST /me/feed/fill",
-			"GET /me/queue?status=to-evaluate&limit=100",
+			"GET /me/queue?status=to-evaluate&limit=1000",
+			"GET /me/queue?status=shortlisted&limit=1000",
+			"GET /me/queue?status=held&limit=1000",
+			"GET /me/queue?status=screened&limit=1000",
 			"GET /me/offers/o1",
 		]);
 	});
@@ -155,22 +159,113 @@ describe("ApiSource", () => {
 		);
 	});
 
-	it("maps votes and viewing requests to interactions", async () => {
-		const calls = mockFetch(() => ({
-			body: { ok: true, version: 2, data: {} },
-		}));
+	const card = (judged: boolean) =>
+		({ home: { id: "o1" }, judged }) as DeckCard;
+	const ok = { body: { ok: true, version: 2, data: {} } };
+	const sent = (calls: Call[]) =>
+		calls.map(({ url, body }) => {
+			const { action, verdict } = JSON.parse(body ?? "{}");
+			return `${url.split("/").at(-1)} ${action ?? verdict}`;
+		});
+
+	it("records each answer and the triage it amounts to, in the order given", async () => {
+		const calls = mockFetch(() => ok);
 		const source = new ApiSource();
-		await source.vote("o1", "pass");
-		await source.vote("o1", "like");
-		await source.vote("o1", "favourite");
-		await source.requestViewing("o1");
-		expect(calls.map((call) => JSON.parse(call.body ?? "{}"))).toEqual([
-			{ action: "rejected", reason: "Passed in the deck" },
-			{ action: "favorited" },
-			{ action: "favorited" },
-			{ action: "viewing-requested" },
+		await Promise.all([
+			source.vote(card(false), "pass"),
+			source.undo(card(false)),
+			source.vote(card(false), "favourite"),
+			source.requestViewing(card(false)),
 		]);
-		expect(calls.every((call) => call.method === "POST")).toBe(true);
+		expect(sent(calls)).toEqual([
+			"verdict reject",
+			"interactions rejected",
+			"verdict hold",
+			"interactions viewed",
+			"verdict screened",
+			"interactions favorited",
+			"verdict screened",
+			"interactions viewing-requested",
+		]);
+	});
+
+	it("records no reaction when the triage did not get through", async () => {
+		const calls = mockFetch((call) =>
+			call.url.endsWith("/verdict")
+				? { status: 503, body: { detail: "busy" } }
+				: ok,
+		);
+		await expect(new ApiSource().vote(card(false), "like")).rejects.toThrow(
+			"busy",
+		);
+		expect(sent(calls)).toEqual(["verdict screened"]);
+	});
+
+	it("tops the feed up before it runs dry", async () => {
+		const calls = mockFetch(({ url }) => ({
+			body: {
+				ok: true,
+				version: 2,
+				data: url.startsWith("/me/queue")
+					? { offers: [], total: 0 }
+					: { total: 50, unjudged: 2, judged: 48 },
+			},
+		}));
+		await new ApiSource().deck();
+		expect(calls.map((call) => call.url)).toContain("/me/feed/fill");
+	});
+
+	it("leaves an agent's judgment alone", async () => {
+		const calls = mockFetch(() => ok);
+		await new ApiSource().vote(card(true), "like");
+		expect(sent(calls)).toEqual(["interactions favorited"]);
+	});
+
+	it("takes the next vote after one that failed", async () => {
+		let down = true;
+		const calls = mockFetch(() =>
+			down ? { status: 503, body: { detail: "busy" } } : ok,
+		);
+		const source = new ApiSource();
+		await expect(source.vote(card(true), "like")).rejects.toThrow("busy");
+		down = false;
+		await source.vote(card(true), "like");
+		expect(calls).toHaveLength(2);
+	});
+
+	it("reads a match with who likes it and whether it left the market", async () => {
+		mockFetch((call) => ({
+			body: {
+				ok: true,
+				version: 2,
+				data:
+					call.url === "/me/matches"
+						? {
+								matches: [
+									{
+										offer: {
+											id: "o1",
+											userStatus: "favorited",
+											marketStatus: "sold",
+										},
+										likedBy: [
+											{
+												name: "Anna",
+												userStatus: "viewing_requested",
+											},
+										],
+									},
+								],
+							}
+						: offerDetail("o1"),
+			},
+		}));
+		const [match] = await new ApiSource().matches();
+		expect(match).toMatchObject({
+			card: { home: { id: "o1" }, viewingRequested: false },
+			likedBy: [{ name: "Anna", viewingRequested: true }],
+			closed: true,
+		});
 	});
 
 	it("creates a profile with the draft fields", async () => {

@@ -5,6 +5,8 @@ import type {
 	Digest,
 	Home,
 	Layout,
+	Match,
+	OfferSummary,
 	Photo,
 	ProfileDraft,
 } from "../model/types";
@@ -32,12 +34,19 @@ interface ApiOfferDetail {
 		floor?: number;
 		attributes: Record<string, unknown>;
 	};
-	decision?: { userStatus: string };
+	decision?: { marketStatus?: string; userStatus: string };
 }
 
 interface ApiQueueResult {
-	offers: Array<{ id: string; userStatus: string }>;
+	offers: OfferSummary[];
 	total: number;
+}
+
+interface ApiMatches {
+	matches: {
+		offer: OfferSummary;
+		likedBy: { name: string; userStatus: string }[];
+	}[];
 }
 
 interface ApiFeedStatus {
@@ -52,7 +61,12 @@ interface Problem {
 }
 
 const PAGE_SIZE = 20;
-const QUEUE_LIMIT = 100;
+const QUEUE_LIMIT = 1000;
+
+/** Where homes wait for my answer: new ones first, then what an agent kept or left open. */
+const DECK_VIEWS = ["to-evaluate", "shortlisted", "held", "screened"];
+const OPEN_STATUSES = ["none", "viewed"];
+const CLOSED_STATUSES = ["let", "sold", "gone"];
 
 const PLACEHOLDER_DRAWING = `data:image/svg+xml,${encodeURIComponent(
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><rect width="640" height="480" fill="#f6e3df"/><path d="M180 260l140-110 140 110v130H180z" fill="#fff" stroke="#1e293b" stroke-width="10" stroke-linejoin="round"/><path d="M140 270L320 130l180 140" fill="none" stroke="#1e293b" stroke-width="10" stroke-linecap="round"/><rect x="300" y="310" width="40" height="80" fill="#ff5a5f"/></svg>',
@@ -61,6 +75,10 @@ const PLACEHOLDER_DRAWING = `data:image/svg+xml,${encodeURIComponent(
 /** Talks to the housing-ops HTTP API from the same origin. */
 export class ApiSource implements HomeSource {
 	private readonly listeners = new Set<() => void>();
+	/** Offers already read; a write to one forgets it. */
+	private readonly homes = new Map<string, Promise<DeckCard>>();
+	/** The last write: the next one waits for it, so an undo never overtakes its vote. */
+	private writing: Promise<unknown> = Promise.resolve();
 
 	constructor() {
 		if (typeof window !== "undefined") {
@@ -74,40 +92,69 @@ export class ApiSource implements HomeSource {
 
 	async deck(): Promise<Deck> {
 		const feed = await this.request<ApiFeedStatus>("/me/feed");
-		if (feed.unjudged === 0)
+		if (feed.unjudged < PAGE_SIZE)
 			await this.request("/me/feed/fill", { method: "POST" });
-		const queue = await this.request<ApiQueueResult>(
-			`/me/queue?status=to-evaluate&limit=${QUEUE_LIMIT}`,
+		const ids = new Set<string>();
+		for (const view of DECK_VIEWS) {
+			if (ids.size >= PAGE_SIZE) break;
+			const queue = await this.request<ApiQueueResult>(
+				`/me/queue?status=${view}&limit=${QUEUE_LIMIT}`,
+			);
+			for (const { id, userStatus } of queue.offers)
+				if (OPEN_STATUSES.includes(userStatus)) ids.add(id);
+		}
+		return {
+			cards: await Promise.all(
+				[...ids].slice(0, PAGE_SIZE).map((id) => this.home(id)),
+			),
+		};
+	}
+
+	home(id: string): Promise<DeckCard> {
+		const known = this.homes.get(id);
+		if (known) return known;
+		const card = this.request<ApiOfferDetail>(offerPath(id)).then(
+			toDeckCard,
 		);
-		const ids = queue.offers
-			.filter((offer) => offer.userStatus === "none")
-			.slice(0, PAGE_SIZE)
-			.map((offer) => offer.id);
-		const cards = (
-			await Promise.all(ids.map((id) => this.home(id)))
-		).filter((card): card is DeckCard => card !== null);
-		return { cards, total: queue.total };
+		this.homes.set(id, card);
+		card.catch(() => this.homes.delete(id));
+		return card;
 	}
 
-	async home(id: string): Promise<DeckCard | null> {
-		const detail = await this.request<ApiOfferDetail>(
-			`/me/offers/${encodeURIComponent(id)}`,
+	async matches(): Promise<Match[]> {
+		const { matches } = await this.request<ApiMatches>("/me/matches");
+		return Promise.all(
+			matches.map(async ({ offer, likedBy }) => ({
+				card: {
+					...(await this.home(offer.id)),
+					viewingRequested: wantsViewing(offer),
+				},
+				likedBy: likedBy.map((person) => ({
+					name: person.name,
+					viewingRequested: wantsViewing(person),
+				})),
+				closed: CLOSED_STATUSES.includes(offer.marketStatus ?? ""),
+			})),
 		);
-		return toDeckCard(detail);
 	}
 
-	async vote(homeId: string, choice: Choice): Promise<void> {
-		const action = choice === "pass" ? "rejected" : "favorited";
-		await this.interact(homeId, {
-			action,
-			...(choice === "pass" ? { reason: "Passed in the deck" } : {}),
-		});
-		this.notify();
+	vote(card: DeckCard, choice: Choice): Promise<void> {
+		return choice === "pass"
+			? this.answer(card, "rejected", "reject", "Passed in the deck")
+			: this.answer(card, "favorited", "screened", "Liked in the deck");
 	}
 
-	async requestViewing(homeId: string): Promise<void> {
-		await this.interact(homeId, { action: "viewing-requested" });
-		this.notify();
+	undo(card: DeckCard): Promise<void> {
+		return this.answer(card, "viewed", "hold", "Vote taken back");
+	}
+
+	requestViewing(card: DeckCard): Promise<void> {
+		return this.answer(
+			card,
+			"viewing-requested",
+			"screened",
+			"Viewing requested in the app",
+		);
 	}
 
 	async digest(): Promise<Digest> {
@@ -134,14 +181,31 @@ export class ApiSource implements HomeSource {
 		return () => this.listeners.delete(listener);
 	}
 
-	private async interact(
-		homeId: string,
-		input: { action: string; reason?: string },
+	/**
+	 * Records my reaction and, where no agent has judged the home, the triage it amounts to:
+	 * the feed only takes new homes in as the old ones are judged.
+	 */
+	private answer(
+		{ home, judged }: DeckCard,
+		action: string,
+		verdict: string,
+		reason: string,
 	): Promise<void> {
-		await this.request(
-			`/me/offers/${encodeURIComponent(homeId)}/interactions`,
-			{ method: "POST", body: JSON.stringify(input) },
-		);
+		const post = (path: string, body: object) =>
+			this.request(`${offerPath(home.id)}/${path}`, {
+				method: "POST",
+				body: JSON.stringify(body),
+			});
+		const written = this.writing.then(async () => {
+			// The triage goes first: a reaction left alone would hide the home and count as a like.
+			if (!judged)
+				await post("verdict", { tier: "triage", verdict, reason });
+			await post("interactions", { action, reason });
+			this.homes.delete(home.id);
+			this.notify();
+		});
+		this.writing = written.catch(() => {});
+		return written;
 	}
 
 	private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -182,6 +246,11 @@ function redirectToLogin(): void {
 	window.location.assign(`/auth/login?returnTo=${back}`);
 }
 
+const offerPath = (id: string) => `/me/offers/${encodeURIComponent(id)}`;
+
+const wantsViewing = ({ userStatus }: { userStatus: string }): boolean =>
+	userStatus === "viewing_requested";
+
 function toDeckCard(detail: ApiOfferDetail): DeckCard {
 	const { offer, dwelling, decision } = detail;
 	const title = dwelling.address.freeText;
@@ -216,7 +285,8 @@ function toDeckCard(detail: ApiOfferDetail): DeckCard {
 	};
 	return {
 		home,
-		viewingRequested: decision?.userStatus === "viewing-requested",
+		viewingRequested: decision !== undefined && wantsViewing(decision),
+		judged: decision?.marketStatus !== undefined,
 	};
 }
 

@@ -15,7 +15,7 @@ export type CardRole = "under" | "top" | "leaving";
 interface Props {
 	card: DeckCard;
 	role: CardRole;
-	/** The vote a leaving card is flying away with. */
+	/** The vote a leaving card is flying away with, or the one an undone card comes back from. */
 	action?: Action;
 	onDetails: () => void;
 	onGone?: () => void;
@@ -39,6 +39,7 @@ export function HomeCard({ card, role, action, onDetails, onGone }: Props) {
 
 	const classes = ["card", role];
 	if (role === "leaving" && action) classes.push(`leave-${action}`);
+	if (role === "top" && action) classes.push(`back-${action}`);
 
 	return (
 		<article

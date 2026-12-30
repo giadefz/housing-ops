@@ -51,12 +51,20 @@ export interface Home {
 export interface DeckCard {
 	home: Home;
 	viewingRequested?: boolean;
+	/** True when an agent has already judged it: the member's answer leaves that judgment alone. */
+	judged?: boolean;
+}
+
+/** A home I like, with the others who like it too. */
+export interface Match {
+	card: DeckCard;
+	likedBy: { name: string; viewingRequested: boolean }[];
+	/** True once the listing has left the market. */
+	closed: boolean;
 }
 
 export interface Deck {
 	cards: DeckCard[];
-	/** How many homes are in this page of the queue. */
-	total: number;
 }
 
 export interface Budget {
