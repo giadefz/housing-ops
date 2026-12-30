@@ -7,33 +7,22 @@ import {
 	titleOf,
 } from "../model/format";
 import type { Choice, DeckCard } from "../model/types";
-import { PartnerStrip } from "./PartnerStrip";
 import { Picture } from "./Picture";
 
-export type Action = Choice | "boost";
+export type Action = Choice;
 export type CardRole = "under" | "top" | "leaving";
 
 interface Props {
 	card: DeckCard;
 	role: CardRole;
-	partnerName: string;
-	/** The vote a leaving card is flying away with, or the one an undone card comes back from. */
+	/** The vote a leaving card is flying away with. */
 	action?: Action;
-	returning?: boolean;
 	onDetails: () => void;
 	onGone?: () => void;
 }
 
-export function HomeCard({
-	card,
-	role,
-	partnerName,
-	action,
-	returning,
-	onDetails,
-	onGone,
-}: Props) {
-	const { home, partner } = card;
+export function HomeCard({ card, role, action, onDetails, onGone }: Props) {
+	const { home } = card;
 	const [shown, setShown] = useState(0);
 	const element = useRef<HTMLElement>(null);
 	const photo = home.photos[shown] ?? home.photos[0]!;
@@ -50,7 +39,6 @@ export function HomeCard({
 
 	const classes = ["card", role];
 	if (role === "leaving" && action) classes.push(`leave-${action}`);
-	if (role === "top" && returning && action) classes.push(`back-${action}`);
 
 	return (
 		<article
@@ -101,9 +89,6 @@ export function HomeCard({
 			<div class="info">
 				<h2>{title}</h2>
 				<p class="specs">{specsOf(home)}</p>
-				{partner && (
-					<PartnerStrip signal={partner} name={partnerName} />
-				)}
 				<button
 					type="button"
 					class="open"

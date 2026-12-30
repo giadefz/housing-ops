@@ -1,14 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
-import type { Choice, Deck, DeckCard, Me } from "../model/types";
-import { Avatar } from "../ui/Avatar";
+import type { Choice, Deck, DeckCard } from "../model/types";
 import { HomeCard, type Action } from "../ui/HomeCard";
-import {
-	BoltIcon,
-	CrossIcon,
-	HeartIcon,
-	RewindIcon,
-	StarIcon,
-} from "../ui/Icons";
+import { CrossIcon, HeartIcon, StarIcon } from "../ui/Icons";
 import { Logo } from "../ui/Logo";
 import { useSwipe } from "../ui/useSwipe";
 
@@ -19,36 +12,28 @@ export interface Leaving {
 }
 
 interface Props {
-	me: Me;
 	deck: Deck;
 	leaving: Leaving[];
-	/** The card an undo has just brought back, and the vote it left with. */
-	returned: { id: string; action: Action } | null;
-	/** True while a sheet or the match screen is on top. */
+	/** True while a sheet is on top. */
 	blocked: boolean;
-	matchCount: number;
 	onVote: (action: Action) => void;
 	/** A button or a key: the same as `onVote`, guarded against double presses. */
 	onPress: (action: Action, at: number) => void;
-	onUndo: (at: number) => void;
 	onDetails: (card: DeckCard) => void;
 	onGone: (key: string) => void;
 	onDragging: (dragging: boolean) => void;
-	onMatches: () => void;
+	onRefresh: () => void;
 }
 
 const KEYS: Record<string, Action> = {
 	ArrowLeft: "pass",
 	ArrowRight: "like",
 	ArrowUp: "favourite",
-	b: "boost",
-	B: "boost",
 };
 
 export function Explore(props: Props) {
-	const { me, deck, leaving, returned, blocked } = props;
+	const { deck, leaving, blocked } = props;
 	const stack = useRef<HTMLDivElement>(null);
-	const partner = me.partner?.name ?? "";
 	const [top, next] = deck.cards;
 	const latest = useRef(props);
 	latest.current = props;
@@ -72,15 +57,13 @@ export function Explore(props: Props) {
 			if (now.blocked || event.ctrlKey || event.metaKey || event.altKey)
 				return;
 			const action = KEYS[event.key];
-			const undo = event.key === "z" || event.key === "Z";
 			const enter =
 				event.key === "Enter" &&
 				!(event.target as Element).closest("button, a");
-			if (!action && !undo && !enter) return;
+			if (!action && !enter) return;
 			event.preventDefault();
 			if (event.repeat) return;
 			if (action) now.onPress(action, event.timeStamp);
-			else if (undo) now.onUndo(event.timeStamp);
 			else if (now.deck.cards[0]) now.onDetails(now.deck.cards[0]);
 		};
 		window.addEventListener("keydown", onKey);
@@ -103,36 +86,22 @@ export function Explore(props: Props) {
 
 	return (
 		<main class="explore">
-			{me.partner && (
-				<div class="paired">
-					<p>
-						<span class="faces">
-							<Avatar name={me.name} size={24} mine />
-							<Avatar name={partner} size={24} />
-						</span>
-						Paired with {partner} ❤️
-					</p>
-				</div>
-			)}
 			<div class="stack" ref={stack}>
 				{!top && (
 					<div class="done">
 						<Logo size={88} />
-						<h2>You've seen every home</h2>
+						<h2>No homes to vote on</h2>
 						<p>
-							{props.matchCount === 0
-								? "No home in common yet."
-								: props.matchCount === 1
-									? `You and ${partner} have 1 home in common.`
-									: `You and ${partner} have ${props.matchCount} homes in common.`}
+							New listings that pass your profile will appear
+							here.
 						</p>
 						<button
 							ref={onward}
 							type="button"
 							class="primary"
-							onClick={props.onMatches}
+							onClick={props.onRefresh}
 						>
-							See matches
+							Check for more
 						</button>
 					</div>
 				)}
@@ -141,15 +110,7 @@ export function Explore(props: Props) {
 						key={layer.card.home.id}
 						card={layer.card}
 						role={layer.role}
-						partnerName={partner}
-						action={
-							"action" in layer
-								? layer.action
-								: returned?.id === layer.card.home.id
-									? returned.action
-									: undefined
-						}
-						returning={returned?.id === layer.card.home.id}
+						action={"action" in layer ? layer.action : undefined}
 						onDetails={() => props.onDetails(layer.card)}
 						onGone={() =>
 							"gone" in layer && props.onGone(layer.gone)
@@ -158,16 +119,6 @@ export function Explore(props: Props) {
 				))}
 			</div>
 			<div class="actions" role="group" aria-label="Vote">
-				<button
-					type="button"
-					class="round small rewind"
-					aria-label="Undo the last vote"
-					aria-keyshortcuts="Z"
-					disabled={!deck.canUndo || blocked}
-					onClick={(e) => props.onUndo(e.timeStamp)}
-				>
-					<RewindIcon size={24} />
-				</button>
 				<button
 					type="button"
 					class="round pass"
@@ -203,16 +154,6 @@ export function Explore(props: Props) {
 						<HeartIcon size={32} />
 					</span>
 					<span class="label">Like</span>
-				</button>
-				<button
-					type="button"
-					class="round small boost"
-					aria-label={`Boost: like and send to ${partner}`}
-					aria-keyshortcuts="B"
-					disabled={none}
-					onClick={(e) => props.onPress("boost", e.timeStamp)}
-				>
-					<BoltIcon size={26} />
 				</button>
 			</div>
 		</main>

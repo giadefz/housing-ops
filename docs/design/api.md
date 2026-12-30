@@ -44,9 +44,13 @@ chain goes to stderr/logs. Retryable storage failures surface as
 
 ## HTTP adapter
 
-`src/adapters/primary/http/` serves the same use cases over JSON HTTP. It starts
-only when `instance.yml` lists `http` (`HOUSING_OPS_HTTP_HOST` default
-`127.0.0.1`, `HOUSING_OPS_HTTP_PORT` default `3000`).
+`src/adapters/primary/http/` serves the same use cases over JSON HTTP, and the
+built frontend from `web/dist` (`HOUSING_OPS_WEB_DIR` overrides the path). It
+starts only when `instance.yml` lists `http` (`HOUSING_OPS_HTTP_HOST` default
+`127.0.0.1`, `HOUSING_OPS_HTTP_PORT` default `3000`). `GET /` and built asset
+paths serve the static app; API prefixes (`/me`, `/admin`, `/auth`, `/health`,
+`/version`) stay JSON, and unknown extensionless paths fall back to
+`index.html`.
 
 - **Success** — HTTP 200 with the `ok` result envelope (`{ ok: true, version,
   data }`, `application/json`).
@@ -97,7 +101,7 @@ authenticated `memberId`; admin routes require `role: "admin"`. When
 | `POST /me/feed/fill` | member | `feed fill` |
 | `DELETE /me/feed` | member | `feed empty` |
 | `GET /me/queue?status=&limit=` | member | `queue` |
-| `GET /me/offers/:id` | member | `offer get` |
+| `GET /me/offers/:id` | member | `offer get` — includes `offer`, `dwelling`, decision, feed, analyses, interactions, verdicts |
 | `POST /me/offers/:id/verdict` | member | `verdict set` |
 | `POST /me/offers/:id/interactions` | member | `interact` |
 | `GET /me/digest` | member | `profile digest` |

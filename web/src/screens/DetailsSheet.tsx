@@ -1,3 +1,4 @@
+import { useState } from "preact/hooks";
 import {
 	marketLabel,
 	placeLabel,
@@ -9,19 +10,21 @@ import {
 import type { DeckCard } from "../model/types";
 import { Dialog } from "../ui/Dialog";
 import { CloseIcon, ExternalIcon } from "../ui/Icons";
-import { PartnerStrip } from "../ui/PartnerStrip";
 import { Picture } from "../ui/Picture";
 
 export function DetailsSheet({
 	card,
-	partnerName,
 	onClose,
+	onRequestViewing,
 }: {
 	card: DeckCard;
-	partnerName: string;
 	onClose: () => void;
+	onRequestViewing: () => Promise<void>;
 }) {
-	const { home, partner } = card;
+	const { home, viewingRequested } = card;
+	const [requesting, setRequesting] = useState(false);
+	const [requested, setRequested] = useState(Boolean(viewingRequested));
+	const [error, setError] = useState<string>();
 	const title = titleOf(home);
 	const url = safeUrl(home.url);
 	const facts: [string, string][] = [
@@ -29,8 +32,10 @@ export function DetailsSheet({
 		["Rooms", home.rooms ? String(home.rooms) : "not listed"],
 		["Bathrooms", home.bathrooms ? String(home.bathrooms) : "not listed"],
 		["Energy class", home.energyClass ?? "not listed"],
+		...(home.floor === undefined
+			? []
+			: ([["Floor", String(home.floor)]] as [string, string][])),
 	];
-
 	return (
 		<div
 			class="scrim"
@@ -64,9 +69,6 @@ export function DetailsSheet({
 					</p>
 					<h2>{title}</h2>
 					<p class="specs">{specsOf(home)}</p>
-					{partner && (
-						<PartnerStrip signal={partner} name={partnerName} />
-					)}
 					{home.photos[0]?.placeholder && (
 						<p class="hint">
 							This listing has no photos yet: the picture is a
@@ -93,7 +95,7 @@ export function DetailsSheet({
 					<p class="description">{home.description}</p>
 					{url && (
 						<a
-							class="primary"
+							class="secondary"
 							href={url}
 							target="_blank"
 							rel="noopener noreferrer"
@@ -101,6 +103,28 @@ export function DetailsSheet({
 							Open listing <ExternalIcon size={20} />
 						</a>
 					)}
+					<button
+						type="button"
+						class="primary"
+						disabled={requested || requesting}
+						onClick={() => {
+							setRequesting(true);
+							setError(undefined);
+							void onRequestViewing()
+								.then(() => setRequested(true))
+								.catch((reason: unknown) =>
+									setError(
+										reason instanceof Error
+											? reason.message
+											: "Could not request a viewing",
+									),
+								)
+								.finally(() => setRequesting(false));
+						}}
+					>
+						{requested ? "Viewing requested" : "Request viewing"}
+					</button>
+					{error && <p class="hint">{error}</p>}
 				</div>
 			</Dialog>
 		</div>

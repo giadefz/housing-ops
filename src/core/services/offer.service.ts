@@ -11,6 +11,8 @@ export async function getOffer(
 	offerId: string,
 ): Promise<OfferDetail> {
 	const offer = await requireOffer(store, offerId);
+	const dwelling = await store.findDwellingById(offer.dwellingId);
+	if (dwelling === null) throw new OfferNotFoundError(offerId);
 	const decision = await store.findDecision(memberId, offerId);
 	const feed = await store.findFeedEntry(memberId, offerId);
 	const analyses = await store.listAnalyses(memberId, offerId);
@@ -18,6 +20,7 @@ export async function getOffer(
 	const verdicts = await store.listVerdicts(offerId);
 	return {
 		offer,
+		dwelling,
 		analyses,
 		interactions,
 		verdicts,

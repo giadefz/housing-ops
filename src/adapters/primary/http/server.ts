@@ -23,12 +23,14 @@ import {
 	type ResponseMeta,
 } from "./respond.js";
 import { httpRoutes } from "./routes/index.js";
+import { serveStatic } from "./static.js";
 
 /** What the HTTP server needs besides the application surface. */
 export interface HttpServerOptions {
 	auth: Authenticator;
 	authFlow?: AuthFlow;
 	routes?: Route[];
+	staticDir?: string;
 	log?: (message: string) => void;
 }
 
@@ -38,6 +40,7 @@ interface HttpRuntime {
 	auth: Authenticator;
 	authFlow?: AuthFlow;
 	routes: Route[];
+	staticDir?: string;
 	log: (message: string) => void;
 }
 
@@ -103,6 +106,9 @@ export function createHttpHandler(
 			? {}
 			: { authFlow: options.authFlow }),
 		routes: options.routes ?? httpRoutes,
+		...(options.staticDir === undefined
+			? {}
+			: { staticDir: options.staticDir }),
 		log: options.log ?? (() => {}),
 	};
 	const log = runtime.log;
@@ -143,6 +149,11 @@ async function handleRequest(
 	if (
 		runtime.authFlow !== undefined &&
 		(await runtime.authFlow.handle(request, response, target.url, meta))
+	)
+		return;
+	if (
+		runtime.staticDir !== undefined &&
+		serveStatic(request, response, runtime.staticDir, target.url.pathname)
 	)
 		return;
 	const match = matchRoute(

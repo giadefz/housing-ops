@@ -156,6 +156,7 @@ export interface MarketOutcomeCommand {
 export interface OfferStorePort {
 	saveDwelling(dwelling: Dwelling): Promise<void>;
 	findDwellingByAddressKey(addressKey: string): Promise<Dwelling | null>;
+	findDwellingById(id: string): Promise<Dwelling | null>;
 	findDwellingsByAddressKeys(addressKeys: string[]): Promise<Dwelling[]>;
 	saveOffer(offer: Offer): Promise<void>;
 	findOffersByListing(

@@ -26,7 +26,7 @@ Services:
   `HOUSING_OPS_ADMIN_EMAIL` as admin (`member invite`). It is a no-op when
   `instance.yml` already exists.
 - **app** — the HTTP server on `http://localhost:3000`, using Postgres and
-  Keycloak. `HOUSING_OPS_OIDC_INTERNAL_URL=http://keycloak:8080` makes the
+  Keycloak; it also serves the built CasaMatch frontend at `/`. `HOUSING_OPS_OIDC_INTERNAL_URL=http://keycloak:8080` makes the
   server fetch discovery/token/JWKS over the compose network while validating
   the public issuer `http://localhost:8080/...` and redirecting the browser to
   it.
@@ -42,9 +42,12 @@ it in both places for anything real.
 
 1. Open `http://localhost:3000/auth/login` (or send the browser there; an
    optional `?returnTo=/some/path` redirects back after login).
-2. Authenticate at Keycloak. The verified email must match a pending invite.
-   The first login consumes the invite, creates the member with its role, and
-   binds the Keycloak subject; later logins resolve by subject.
+2. Open `http://localhost:3000/` — the frontend redirects to Keycloak and
+   comes back to the deck. Authenticate at Keycloak. The verified email must
+   match a pending invite. The first login consumes the invite, creates the
+   member with its role, and binds the Keycloak subject; later logins resolve
+   by subject. A new member gets a small "Set up your search" form and then
+   sees the offers waiting in their feed.
 3. The callback sets an `HttpOnly; SameSite=Lax` session cookie and redirects
    to `returnTo` (same-origin path, default `/`). `POST /auth/logout` clears
    it. Sessions are kept in app memory — restarting the app logs everyone out,

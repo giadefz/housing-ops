@@ -19,6 +19,7 @@ import {
 import { loadDigest } from "./digest.js";
 import {
 	findDwellingByAddressKey,
+	findDwellingById,
 	findDwellingsByAddressKeys,
 	saveDwelling,
 } from "./dwelling.js";
@@ -63,6 +64,7 @@ export function createPostgresStore(client: Client): OfferStorePort {
 		saveDwelling: (dwelling) => saveDwelling(client, dwelling),
 		findDwellingByAddressKey: (addressKey) =>
 			findDwellingByAddressKey(client, addressKey),
+		findDwellingById: (id) => findDwellingById(client, id),
 		findDwellingsByAddressKeys: (addressKeys) =>
 			findDwellingsByAddressKeys(client, addressKeys),
 		saveOffer: (offer) => saveOffer(client, offer),

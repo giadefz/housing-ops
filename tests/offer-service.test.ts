@@ -85,6 +85,7 @@ describe("getOffer", () => {
 		await store.saveDecision(decision);
 		const detail = await getOffer(store, MEMBER, "offer-1");
 		expect(detail.offer.id).toBe("offer-1");
+		expect(detail.dwelling.id).toBe("dw-1");
 		expect(detail.decision).toEqual(decision);
 		expect(detail.feed).toBeUndefined();
 		expect(detail.analyses).toEqual([]);

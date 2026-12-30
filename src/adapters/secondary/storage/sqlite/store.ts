@@ -16,6 +16,7 @@ import {
 import { recordDeadLetter } from "./dead-letter.js";
 import {
 	findDwellingByAddressKey,
+	findDwellingById,
 	findDwellingsByAddressKeys,
 	saveDwelling,
 	toDwelling,
@@ -76,6 +77,7 @@ export function createSqliteStore(database: Database.Database): OfferStorePort {
 		saveDwelling: (dwelling) => saveDwelling(database, dwelling),
 		findDwellingByAddressKey: (addressKey) =>
 			findDwellingByAddressKey(database, addressKey),
+		findDwellingById: (id) => findDwellingById(database, id),
 		findDwellingsByAddressKeys: (addressKeys) =>
 			findDwellingsByAddressKeys(database, addressKeys),
 		saveOffer: (offer) => saveOffer(database, offer),

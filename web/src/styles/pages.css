@@ -288,3 +288,71 @@
 	grid-column: 1 / -1;
 	font-size: 15px;
 }
+
+.profile-section {
+	margin: 0 0 18px;
+	text-align: left;
+}
+
+.profile-section h3 {
+	margin-bottom: 8px;
+	font-size: 17px;
+	font-weight: 800;
+}
+
+.profile-section .facts {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.favourite {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: #fff;
+	text-align: left;
+}
+
+.favourite span {
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.profile .rows {
+	margin-bottom: 0;
+	text-align: left;
+}
+
+.setup-form {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	text-align: left;
+}
+
+.setup-form label {
+	margin-top: 8px;
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.setup-form input,
+.setup-form select {
+	min-height: 48px;
+	padding: 0 14px;
+	border: 1.5px solid #cbd5e1;
+	border-radius: 14px;
+	background: #fff;
+	font: inherit;
+	font-size: 16px;
+	color: inherit;
+}
+
+.setup-form .primary {
+	margin-top: 14px;
+}

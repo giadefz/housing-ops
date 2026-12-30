@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { pathToFileURL } from "node:url";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { errorMessage } from "../../../core/errors/message.js";
 import type { ApplicationPort } from "../../../core/ports/application.port.js";
 import type { Instance } from "../../../core/schemas/instance.js";
@@ -26,7 +27,14 @@ async function main(): Promise<void> {
 		instance: readInstance(root),
 		publicUrl,
 	});
-	const server = createHttpServer(app, serverOptions);
+	const defaultWebDir = path.resolve(
+		path.dirname(fileURLToPath(import.meta.url)),
+		"../../../../web/dist",
+	);
+	const server = createHttpServer(app, {
+		...serverOptions,
+		staticDir: process.env["HOUSING_OPS_WEB_DIR"] ?? defaultWebDir,
+	});
 	server.listen(port, host, () => {
 		process.stderr.write(
 			`housing-ops http: listening on http://${host}:${port}\n`,

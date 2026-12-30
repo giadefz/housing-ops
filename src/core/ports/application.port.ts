@@ -1,5 +1,6 @@
 import type { Analysis, Interaction } from "../domain/analysis.js";
 import type { Decision, UserStatus } from "../domain/decision.js";
+import type { Dwelling } from "../domain/dwelling.js";
 import type { FeedEntry } from "../domain/feed.js";
 import type { Listing } from "../domain/listing.js";
 import type { Offer } from "../domain/offer.js";
@@ -42,6 +43,7 @@ export interface ValidationReport {
 /** One offer with one member's judgment, feed entry, analyses, interactions, and the pool's verdicts. */
 export interface OfferDetail {
 	offer: Offer;
+	dwelling: Dwelling;
 	decision?: Decision;
 	feed?: FeedEntry;
 	analyses: Analysis[];

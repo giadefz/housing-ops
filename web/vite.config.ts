@@ -1,5 +1,5 @@
 import { gzipSync } from "node:zlib";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type ProxyOptions } from "vite";
 
 const FIRST_LOAD_BUDGET = 60 * 1024;
 
@@ -38,10 +38,29 @@ function firstLoadBudget(limit: number): Plugin {
 	};
 }
 
+function apiProxy(): Record<string, ProxyOptions> {
+	const target = process.env.VITE_API_TARGET ?? "http://127.0.0.1:3000";
+	const member = process.env.VITE_DEV_MEMBER;
+	const headers =
+		member === undefined || member.length === 0
+			? undefined
+			: {
+					"x-housing-ops-member": member,
+					"x-housing-ops-role": process.env.VITE_DEV_ROLE ?? "member",
+				};
+	const proxy: Record<string, ProxyOptions> = {};
+	for (const path of ["/auth", "/me", "/admin", "/health", "/version"])
+		proxy[path] = headers === undefined ? { target } : { target, headers };
+	return proxy;
+}
+
 export default defineConfig({
 	base: "./",
 	oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
-	server: { host: "127.0.0.1" },
-	preview: { host: "127.0.0.1" },
+	server: {
+		host: "127.0.0.1",
+		proxy: apiProxy(),
+	},
+	preview: { host: "127.0.0.1", proxy: apiProxy() },
 	plugins: [firstLoadBudget(FIRST_LOAD_BUDGET)],
 });

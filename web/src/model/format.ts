@@ -71,8 +71,6 @@ export function specsOf(home: Home): string {
 		home.sizeM2 ? `${home.sizeM2} m²` : "size not listed",
 		home.rooms ? counted(home.rooms, "room") : "rooms not listed",
 		home.bathrooms ? counted(home.bathrooms, "bath") : undefined,
-		home.terraceM2 ? `${home.terraceM2} m² terrace` : undefined,
-		home.hasGarden ? "garden" : undefined,
 		home.floor === undefined ? undefined : floorLabel(home.floor),
 	]
 		.filter(Boolean)
