@@ -1,0 +1,95 @@
+name: housing-ops
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-housing_ops}
+      POSTGRES_USER: ${POSTGRES_USER:-housing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-housing}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./compose/postgres/init-keycloak.sh:/docker-entrypoint-initdb.d/init-keycloak.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-housing}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-housing}
+      KC_HOSTNAME: http://localhost:8080
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./compose/keycloak/realm.json:/opt/keycloak/data/import/housing-ops-realm.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bootstrap:
+    build: .
+    image: housing-ops:local
+    command:
+      - sh
+      - -c
+      - |
+        if [ ! -f /workspace/instance.yml ]; then
+          node dist/adapters/primary/cli/main.js init --file /bootstrap/bootstrap.json &&
+          node dist/adapters/primary/cli/main.js member invite "$$HOUSING_OPS_ADMIN_EMAIL" --role admin
+        fi
+    environment:
+      HOUSING_OPS_ROOT: /workspace
+      HOUSING_OPS_DATABASE_URL: postgresql://${POSTGRES_USER:-housing}:${POSTGRES_PASSWORD:-housing}@postgres:5432/${POSTGRES_DB:-housing_ops}
+      HOUSING_OPS_ADMIN_EMAIL: ${HOUSING_OPS_ADMIN_EMAIL:-admin@example.com}
+    volumes:
+      - workspace:/workspace
+      - ./compose/bootstrap.json:/bootstrap/bootstrap.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build: .
+    image: housing-ops:local
+    environment:
+      HOUSING_OPS_ROOT: /workspace
+      HOUSING_OPS_DATABASE_URL: postgresql://${POSTGRES_USER:-housing}:${POSTGRES_PASSWORD:-housing}@postgres:5432/${POSTGRES_DB:-housing_ops}
+      HOUSING_OPS_HTTP_HOST: 0.0.0.0
+      HOUSING_OPS_HTTP_PORT: "3000"
+      HOUSING_OPS_PUBLIC_URL: http://localhost:3000
+      HOUSING_OPS_OIDC_INTERNAL_URL: http://keycloak:8080
+      HOUSING_OPS_CLIENT_SECRET: ${HOUSING_OPS_CLIENT_SECRET:-housing-ops-dev-secret}
+    ports:
+      - "3000:3000"
+    volumes:
+      - workspace:/workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres-data:
+  workspace:

@@ -1,8 +1,10 @@
 import type { ApplicationPort } from "../../../core/ports/application.port.js";
 import { parseArgs, type ParsedArgs } from "./argv.js";
-import { fail, type Envelope } from "./envelope.js";
+import { formatErrorChain } from "../shared/error-log.js";
+import { fail, type Result } from "./result.js";
 import { toFailure } from "./failures.js";
 import { help } from "./commands/help.js";
+import { feedCommands } from "./commands/feed.js";
 import { filterCommands } from "./commands/filter.js";
 import { interactCommands } from "./commands/interact.js";
 import { offerCommands } from "./commands/offer.js";
@@ -11,18 +13,23 @@ import { providerCommands } from "./commands/provider.js";
 import { publishCommands } from "./commands/publish.js";
 import { queueCommands } from "./commands/queue.js";
 import { scanCommands } from "./commands/scan.js";
-import { setupCommands } from "./commands/setup.js";
+import { initCommands } from "./commands/init.js";
+import { memberCommands } from "./commands/member.js";
+import { configCommands } from "./commands/config.js";
 import { systemCommands } from "./commands/system.js";
 import { verdictCommands } from "./commands/verdict.js";
 import type { CommandHandler } from "./commands/types.js";
 
 const commandHandlers: Record<string, CommandHandler> = {
 	...systemCommands,
-	...setupCommands,
+	...initCommands,
+	...memberCommands,
+	...configCommands,
 	...offerCommands,
 	...providerCommands,
 	...filterCommands,
 	...queueCommands,
+	...feedCommands,
 	...verdictCommands,
 	...interactCommands,
 	...profileCommands,
@@ -56,49 +63,29 @@ async function dispatch(app: ApplicationPort, args: ParsedArgs): Promise<void> {
 	try {
 		finish(await handler(app, args));
 	} catch (error) {
-		logError(error);
+		process.stderr.write(`housing-ops: ${formatErrorChain(error)}\n`);
 		finish(fail(toFailure(error)));
 	}
 }
 
-/** Writes the full error, and its cause chain, to stderr. stdout stays machine-readable. */
-function logError(error: unknown): void {
-	process.stderr.write(`housing-ops: ${describeError(error)}\n`);
+/** Prints one result to stdout and sets the exit code. */
+export function finish(result: Result<unknown>): void {
+	process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+	process.exitCode = exitCodeFor(result);
 }
 
-function describeError(error: unknown): string {
-	const parts: string[] = [];
-	let current: unknown = error;
-	while (current !== undefined && current !== null) {
-		parts.push(describeOne(current));
-		current = current instanceof Error ? current.cause : undefined;
-	}
-	return parts.join("\ncaused by: ");
-}
-
-function describeOne(error: unknown): string {
-	if (error instanceof Error)
-		return error.stack ?? `${error.name}: ${error.message}`;
-	return String(error);
-}
-
-function finish(envelope: Envelope<unknown>): void {
-	process.stdout.write(`${JSON.stringify(envelope, null, 2)}\n`);
-	process.exitCode = exitCodeFor(envelope);
-}
-
-function exitCodeFor(envelope: Envelope<unknown>): number {
-	if (envelope.ok) return 0;
+function exitCodeFor(result: Result<unknown>): number {
+	if (result.ok) return 0;
 	if (
-		envelope.error.code === "USAGE" ||
-		envelope.error.code === "UNKNOWN_COMMAND"
+		result.error.code === "USAGE" ||
+		result.error.code === "UNKNOWN_COMMAND"
 	)
 		return 2;
 	return 1;
 }
 
 function unknownCommand(command: string): {
-	code: string;
+	code: "UNKNOWN_COMMAND";
 	message: string;
 	hint: string;
 } {

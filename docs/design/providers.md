@@ -57,9 +57,9 @@ dead-letter while the run continues.
 ## Providers are user-side
 
 This repo ships the **machinery** — the port, the process adapter, the registry,
-`provider test`, and the `providers.yml` schema — not provider
-implementations. A provider (its command plus config) lives in your workspace
-(`providers.local/`, `config/providers.yml`) and is yours to write and
+`provider test`, and the provider schema — not provider implementations. A
+provider (its command plus config) lives in your workspace (`providers.local/`
+for local code; its entry is in the shared config) and is yours to write and
 maintain; scrapers break often. The `add-provider` flow helps you create one.
 
 ## Trust: approvals and hash-pinning
@@ -78,7 +78,7 @@ as the interchange.
 
 ```mermaid
 flowchart TD
-  Y["providers.yml entry"] --> C["createProcessAdapter()"]
+  Y["provider config entry"] --> C["createProcessAdapter()"]
   C --> P["ProviderPort"]
   P --> F["fetch()"]
   F --> RUN["run program"]

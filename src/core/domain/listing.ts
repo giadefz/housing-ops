@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { issueDetails } from "../errors/details.js";
 import { InvalidListingError } from "../errors/listing.js";
 import type { CountryPack } from "./country-pack.js";
 import type {
@@ -56,7 +57,13 @@ export function normalizeListing(input: NormalizeInput): {
 	offer: NewOffer;
 } {
 	const parsed = ListingSchema.safeParse(input.listing);
-	if (!parsed.success) throw new InvalidListingError(parsed.error.message);
+	if (!parsed.success)
+		throw new InvalidListingError(
+			"listing does not match the interchange",
+			{
+				details: issueDetails(parsed.error.issues),
+			},
+		);
 	return {
 		dwelling: readDwelling(parsed.data, input.pack),
 		offer: readOffer(parsed.data, input.fetchedAt),
@@ -105,9 +112,9 @@ function readAttributes(
 ): Attributes {
 	const parsed = pack.attributeSchema.safeParse(extra);
 	if (!parsed.success)
-		throw new InvalidListingError(
-			`attributes rejected: ${parsed.error.message}`,
-		);
+		throw new InvalidListingError("attributes rejected", {
+			details: issueDetails(parsed.error.issues),
+		});
 	return parsed.data;
 }
 

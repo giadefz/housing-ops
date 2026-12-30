@@ -8,8 +8,10 @@ import {
 	createSqliteStore,
 	openStore,
 } from "../src/adapters/secondary/storage/sqlite/store.js";
+import type { Decision, MarketStatus } from "../src/core/domain/decision.js";
 import type { Dwelling } from "../src/core/domain/dwelling.js";
 import type { PipelineEvent } from "../src/core/domain/events.js";
+import { DEFAULT_MEMBER_ID } from "../src/core/domain/member.js";
 import type { Offer } from "../src/core/domain/offer.js";
 import type { ClockPort } from "../src/core/ports/clock.port.js";
 import type { EventBus } from "../src/core/ports/event-bus.port.js";
@@ -23,6 +25,7 @@ afterEach(() => {
 
 const clock: ClockPort = { now: () => "2026-10-07T00:00:00.000Z" };
 const silentBus: EventBus = { on() {}, async emit() {} };
+const MEMBER = DEFAULT_MEMBER_ID;
 
 function testStore(): {
 	database: Database.Database;
@@ -49,7 +52,7 @@ function dwellingFixture(): Dwelling {
 	};
 }
 
-function offerFixture(marketStatus: Offer["marketStatus"]): Offer {
+function offerFixture(): Offer {
 	return {
 		id: "offer-1",
 		dwellingId: "dw-1",
@@ -62,46 +65,52 @@ function offerFixture(marketStatus: Offer["marketStatus"]): Offer {
 		description: "Bright apartment",
 		fetchedAt: "2026-10-04T00:00:00.000Z",
 		versions: [],
-		marketStatus,
-		userStatus: "none",
-		analyses: [],
-		interactions: [],
 	};
 }
 
 async function seed(
-	marketStatus: Offer["marketStatus"],
+	marketStatus?: MarketStatus,
 ): Promise<ReturnType<typeof createSqliteStore>> {
 	const { store } = testStore();
 	await store.saveDwelling(dwellingFixture());
-	await store.saveOffer(offerFixture(marketStatus));
+	await store.saveOffer(offerFixture());
+	if (marketStatus === undefined) return store;
+	const decision: Decision = {
+		memberId: MEMBER,
+		offerId: "offer-1",
+		marketStatus,
+		userStatus: "none",
+	};
+	await store.saveDecision(decision);
 	return store;
 }
 
 describe("setVerdict", () => {
-	it("records a triage judgment and moves the offer to screened", async () => {
-		const store = await seed("pending");
+	it("records a triage judgment and moves the decision to screened", async () => {
+		const store = await seed();
 		const result = await setVerdict({
 			store,
 			clock,
 			events: silentBus,
-			id: "offer-1",
+			memberId: MEMBER,
+			offerId: "offer-1",
 			input: {
 				tier: "triage",
 				verdict: "screened",
 				reason: "worth a look",
 			},
 		});
-		const loaded = await store.findOffer("offer-1");
-		expect(loaded?.marketStatus).toBe("screened");
-		expect(loaded?.analyses).toHaveLength(1);
-		expect(loaded?.analyses[0]).toMatchObject({
+		const decision = await store.findDecision(MEMBER, "offer-1");
+		const analyses = await store.listAnalyses(MEMBER, "offer-1");
+		expect(decision?.marketStatus).toBe("screened");
+		expect(analyses).toHaveLength(1);
+		expect(analyses[0]).toMatchObject({
 			tier: "triage",
 			verdict: "screened",
 			reason: "worth a look",
 			author: "agent",
 		});
-		expect(result.analysisId).toBe(loaded?.analyses[0]?.id);
+		expect(result.analysisId).toBe(analyses[0]?.id);
 	});
 
 	it("records an analyse judgment from screened", async () => {
@@ -110,7 +119,8 @@ describe("setVerdict", () => {
 			store,
 			clock,
 			events: silentBus,
-			id: "offer-1",
+			memberId: MEMBER,
+			offerId: "offer-1",
 			input: {
 				tier: "analyse",
 				verdict: "shortlist",
@@ -119,9 +129,10 @@ describe("setVerdict", () => {
 				confidence: 0.8,
 			},
 		});
-		const loaded = await store.findOffer("offer-1");
-		expect(loaded?.marketStatus).toBe("shortlisted");
-		expect(loaded?.analyses[0]).toMatchObject({
+		const decision = await store.findDecision(MEMBER, "offer-1");
+		const analyses = await store.listAnalyses(MEMBER, "offer-1");
+		expect(decision?.marketStatus).toBe("shortlisted");
+		expect(analyses[0]).toMatchObject({
 			verdict: "shortlist",
 			pros: ["bright", "quiet"],
 			confidence: 0.8,
@@ -129,26 +140,28 @@ describe("setVerdict", () => {
 	});
 
 	it("rejects a verdict outside its tier", async () => {
-		const store = await seed("pending");
+		const store = await seed();
 		await expect(
 			setVerdict({
 				store,
 				clock,
 				events: silentBus,
-				id: "offer-1",
+				memberId: MEMBER,
+				offerId: "offer-1",
 				input: { tier: "triage", verdict: "shortlist", reason: "x" },
 			}),
 		).rejects.toThrow(/valid for tier/);
 	});
 
 	it("rejects an unknown offer", async () => {
-		const store = await seed("pending");
+		const store = await seed();
 		await expect(
 			setVerdict({
 				store,
 				clock,
 				events: silentBus,
-				id: "missing",
+				memberId: MEMBER,
+				offerId: "missing",
 				input: { tier: "triage", verdict: "reject", reason: "x" },
 			}),
 		).rejects.toThrow(/not found/);
@@ -168,13 +181,14 @@ function spyBus(): { bus: EventBus; emitted: PipelineEvent[] } {
 
 describe("setVerdict events", () => {
 	it("emits offer.screened on a triage screened", async () => {
-		const store = await seed("pending");
+		const store = await seed();
 		const { bus, emitted } = spyBus();
 		await setVerdict({
 			store,
 			clock,
 			events: bus,
-			id: "offer-1",
+			memberId: MEMBER,
+			offerId: "offer-1",
 			input: {
 				tier: "triage",
 				verdict: "screened",
@@ -191,20 +205,22 @@ describe("setVerdict events", () => {
 			store,
 			clock,
 			events: bus,
-			id: "offer-1",
+			memberId: MEMBER,
+			offerId: "offer-1",
 			input: { tier: "analyse", verdict: "shortlist", reason: "great" },
 		});
 		expect(emitted).toEqual(["offer.shortlisted"]);
 	});
 
 	it("emits nothing for a reject", async () => {
-		const store = await seed("pending");
+		const store = await seed();
 		const { bus, emitted } = spyBus();
 		await setVerdict({
 			store,
 			clock,
 			events: bus,
-			id: "offer-1",
+			memberId: MEMBER,
+			offerId: "offer-1",
 			input: { tier: "triage", verdict: "reject", reason: "no" },
 		});
 		expect(emitted).toEqual([]);

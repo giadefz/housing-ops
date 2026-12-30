@@ -4,7 +4,8 @@ import {
 	ANALYSIS_VERDICTS,
 	INTERACTION_ACTIONS,
 } from "../domain/analysis.js";
-import { MARKET_STATUSES } from "../domain/offer.js";
+import { MEMBER_ROLES } from "../domain/member.js";
+import { QUEUE_VIEWS } from "../domain/queue.js";
 
 /** A verdict set request: a tier, a verdict, and its evidence. */
 export const VerdictInputSchema = z.object({
@@ -31,9 +32,9 @@ export const InteractionInputSchema = z.object({
 /** The parsed interact request. */
 export type InteractionInput = z.infer<typeof InteractionInputSchema>;
 
-/** A queue request: which status, and how many rows. */
+/** A queue request: which view, and how many rows. */
 export const QueueInputSchema = z.object({
-	status: z.enum(MARKET_STATUSES).default("pending"),
+	status: z.enum(QUEUE_VIEWS).default("to-evaluate"),
 	limit: z.number().int().positive().default(20),
 });
 
@@ -56,6 +57,15 @@ export const ProfileSetSchema = z.object({
 
 /** The parsed profile set request. */
 export type ProfileSetInput = z.infer<typeof ProfileSetSchema>;
+
+/** An invite request: the email to allow and the role it grants on first login. */
+export const InviteInputSchema = z.object({
+	email: z.string().trim().email(),
+	role: z.enum(MEMBER_ROLES).default("member"),
+});
+
+/** The parsed invite request. */
+export type InviteInput = z.infer<typeof InviteInputSchema>;
 
 /** The events `publish now` can re-deliver (the state milestones). */
 export const PUBLISH_EVENTS = [

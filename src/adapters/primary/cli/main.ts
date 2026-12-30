@@ -1,12 +1,19 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
-import { createDefaultApplication } from "../../../defaults.js";
+import { createApplication } from "../../../bundled.js";
 import { resolveRoot } from "../../secondary/workspace.js";
-import { runCli } from "./run.js";
+import { installProcessGuards } from "../shared/process.js";
+import { fail } from "./result.js";
+import { toFailure } from "./failures.js";
+import { finish, runCli } from "./run.js";
 
 async function main(): Promise<void> {
-	await runCli(await createDefaultApplication(resolveRoot()), process.argv);
+	try {
+		await runCli(await createApplication(resolveRoot()), process.argv);
+	} catch (error) {
+		finish(fail(toFailure(error)));
+	}
 }
 
 /** True when node started this file. Resolves symlinks: `npm link` runs it through one. */
@@ -16,5 +23,6 @@ function isEntryPoint(): boolean {
 }
 
 if (isEntryPoint()) {
+	installProcessGuards("housing-ops");
 	await main();
 }

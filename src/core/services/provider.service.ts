@@ -1,4 +1,5 @@
 import { ListingSchema, type Listing } from "../domain/listing.js";
+import { issueDetails } from "../errors/details.js";
 import { ProviderError } from "../errors/provider.js";
 import type { ProviderTestResult } from "../ports/application.port.js";
 import type { ProviderPort } from "../ports/provider.port.js";
@@ -32,7 +33,7 @@ function validate(record: unknown, provider: string, index: number): Listing {
 	if (!parsed.success) {
 		throw new ProviderError(
 			provider,
-			`record ${index} failed interchange: ${parsed.error.message}`,
+			`record ${index} failed interchange`,
 			parsed.error,
 		);
 	}

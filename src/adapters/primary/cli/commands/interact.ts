@@ -1,6 +1,8 @@
 import { InteractionInputSchema } from "../../../../core/schemas/requests.js";
 import type { Flags } from "../argv.js";
-import { fail, ok } from "../envelope.js";
+import { fail, ok } from "../result.js";
+import { validationFailure } from "../../shared/validation.js";
+import { CLI_MEMBER_ID } from "../identity.js";
 import { readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";
 
@@ -15,9 +17,14 @@ export const interactCommands: Record<string, CommandHandler> = {
 		const parsed = InteractionInputSchema.safeParse(
 			interactRequest(args.flags),
 		);
-		if (!parsed.success)
-			return fail({ code: "VALIDATION", message: parsed.error.message });
-		return ok(await app.interact(id, parsed.data));
+		if (!parsed.success) return validationFailure(parsed.error);
+		return ok(
+			await app.interact({
+				memberId: CLI_MEMBER_ID,
+				offerId: id,
+				interaction: parsed.data,
+			}),
+		);
 	},
 };
 

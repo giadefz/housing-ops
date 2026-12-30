@@ -1,17 +1,24 @@
+import type { Analysis, Interaction } from "../domain/analysis.js";
+import type { Decision, UserStatus } from "../domain/decision.js";
+import type { FeedEntry } from "../domain/feed.js";
 import type { Listing } from "../domain/listing.js";
-import type { Offer, UserStatus } from "../domain/offer.js";
+import type { Offer } from "../domain/offer.js";
 import type { PipelineEvent } from "../domain/events.js";
 import type { Verdict } from "../domain/verdict.js";
 import type { Profile } from "../schemas/profile.js";
-import type { ConfigFile, SetupInput } from "../schemas/index.js";
+import type { Instance } from "../schemas/instance.js";
+import type { Config } from "../schemas/config.js";
+import type { InitInput } from "../schemas/init.js";
 import type {
 	InteractionInput,
+	InviteInput,
 	ProfileGetInput,
 	ProfileSetInput,
 	PublishInput,
 	QueueInput,
 	VerdictInput,
 } from "../schemas/requests.js";
+import type { Identity, Invite, Member } from "../domain/member.js";
 import type { FeatureCount, OfferSummary } from "./store.port.js";
 
 /** Core and api versions, for compatibility checks between core and interfaces. */
@@ -32,13 +39,78 @@ export interface ValidationReport {
 	findings: Finding[];
 }
 
-/** One offer with everything recorded against it. Analyses and interactions ride on the offer. */
+/** One offer with one member's judgment, feed entry, analyses, interactions, and the pool's verdicts. */
 export interface OfferDetail {
 	offer: Offer;
+	decision?: Decision;
+	feed?: FeedEntry;
+	analyses: Analysis[];
+	interactions: Interaction[];
 	verdicts: Verdict[];
 }
 
-/** One configured provider, as listed from providers.yml. */
+/** A request scoped to one member. */
+export interface MemberQuery {
+	memberId: string;
+}
+
+/** The size of one member's feed, split by judgment. */
+export interface FeedStatus {
+	total: number;
+	unjudged: number;
+	judged: number;
+}
+
+/** One fill attempt: how many were added, and whether the pool has more. */
+export interface FeedFillResult extends FeedStatus {
+	added: number;
+	hasMore: boolean;
+}
+
+/** A request for one offer, as seen by a member. */
+export interface OfferQuery {
+	memberId: string;
+	offerId: string;
+}
+
+/** A request to record a judgment on a member's decision. */
+export interface VerdictCommand {
+	memberId: string;
+	offerId: string;
+	verdict: VerdictInput;
+}
+
+/** A request to record a member's reaction to an offer. */
+export interface InteractionCommand {
+	memberId: string;
+	offerId: string;
+	interaction: InteractionInput;
+}
+
+/** A request for a page of a member's queue. */
+export interface QueueQuery {
+	memberId: string;
+	queue: QueueInput;
+}
+
+/** A request for a member's profile digest. */
+export interface DigestQuery {
+	memberId: string;
+}
+
+/** A request to re-deliver an event to a member's offers. */
+export interface PublishQuery {
+	memberId: string;
+	publish: PublishInput;
+}
+
+/** A request to scan providers into the world's offers. */
+export interface ScanQuery {
+	memberId: string;
+	providerId?: string;
+}
+
+/** One configured provider, as listed from the config. */
 export interface ProviderSummary {
 	id: string;
 	type: string;
@@ -122,7 +194,7 @@ export interface PublishResult {
 	published: number;
 }
 
-/** One configured filter, as listed from pipeline.yml. */
+/** One configured filter, as listed from the config. */
 export interface FilterSummary {
 	id: string;
 	enabled: boolean;
@@ -146,28 +218,112 @@ export interface FilterCheckResult {
 	examples: FilterCheckExample[];
 }
 
-/** The result of setting up a workspace: the files written and the database path. */
-export interface SetupResult {
-	files: ConfigFile[];
+/** A request to read a member's profile, optionally at a dotted path. */
+export interface ProfileGetQuery extends ProfileGetInput {
+	memberId: string;
+}
+
+/** A request to set one dotted path on a member's profile. */
+export interface ProfileSetQuery extends ProfileSetInput {
+	memberId: string;
+}
+
+/** A request to create a member's profile when none exists yet. */
+export interface ProfileCreateCommand {
+	memberId: string;
+	profile: Profile;
+}
+
+/** The result of initializing an instance: its deployment identity and database path. */
+export interface InitResult {
+	instance: Instance;
 	database: string;
 }
 
-/** The use-case surface every inbound (primary) adapter drives. Inbound adapters depend on this alone. */
-export interface ApplicationPort {
+/** A request to initialize an instance. */
+export interface InitCommand {
+	input: InitInput;
+	force: boolean;
+}
+
+/** A request to import a legacy workspace's config files. */
+export interface ImportConfigCommand {
+	name: string;
+	force: boolean;
+}
+
+/** Admin reads: version and workspace validation. */
+export interface AdminPort {
 	getVersion(): VersionInfo;
 	validateWorkspace(): ValidationReport;
-	setup(input: SetupInput, force: boolean): SetupResult;
-	getOffer(id: string): Promise<OfferDetail>;
+}
+
+/** Members and pending invites, for the admin surface. */
+export interface MembersPort {
+	listMembers(): Promise<MemberDirectory>;
+	inviteMember(input: InviteInput): Promise<Invite>;
+}
+
+/** Resolves a verified external identity to a member, binding invites on first login. */
+export interface AuthPort {
+	resolveIdentity(identity: Identity): Promise<Member | null>;
+}
+
+/** Bound members plus pending invitations. */
+export interface MemberDirectory {
+	members: Member[];
+	invites: Invite[];
+}
+
+/** Bootstrap and config: init, import, the shared config, and member profiles. */
+export interface ConfigPort {
+	init(request: InitCommand): Promise<InitResult>;
+	importConfig(request: ImportConfigCommand): Promise<InitResult>;
+	getConfig(): Promise<Config>;
+	setConfig(config: Config): Promise<Config>;
+	getProfile(input: ProfileGetQuery): Promise<ProfileValueResult>;
+	createProfile(input: ProfileCreateCommand): Promise<ProfileValueResult>;
+	setProfile(input: ProfileSetQuery): Promise<ProfileSetResult>;
+}
+
+/** Offer reads and the member's feed. */
+export interface OffersPort {
+	getOffer(input: OfferQuery): Promise<OfferDetail>;
+	listQueue(input: QueueQuery): Promise<QueueResult>;
+	getFeedStatus(input: MemberQuery): Promise<FeedStatus>;
+	fillFeed(input: MemberQuery): Promise<FeedFillResult>;
+	emptyFeed(input: MemberQuery): Promise<FeedStatus>;
+}
+
+/** Member judgments, reactions, learning, and re-publishing. */
+export interface JudgmentsPort {
+	setVerdict(input: VerdictCommand): Promise<VerdictResult>;
+	interact(input: InteractionCommand): Promise<InteractionResult>;
+	getDigest(input: DigestQuery): Promise<DigestResult>;
+	publishNow(input: PublishQuery): Promise<PublishResult>;
+}
+
+/** Provider and filter catalogue. */
+export interface CatalogPort {
 	listProviders(): ProviderSummary[];
 	listFilters(): FilterSummary[];
 	checkFilter(id: string): Promise<FilterCheckResult>;
 	testProvider(id: string): Promise<ProviderTestResult>;
-	scan(providerId?: string): Promise<ScanResult>;
-	listQueue(input: QueueInput): Promise<QueueResult>;
-	setVerdict(id: string, input: VerdictInput): Promise<VerdictResult>;
-	interact(id: string, input: InteractionInput): Promise<InteractionResult>;
-	getProfile(input: ProfileGetInput): ProfileValueResult;
-	setProfile(input: ProfileSetInput): ProfileSetResult;
-	getDigest(): Promise<DigestResult>;
-	publishNow(input: PublishInput): Promise<PublishResult>;
 }
+
+/** The scan command. */
+export interface ScanPort {
+	scan(input: ScanQuery): Promise<ScanResult>;
+}
+
+/** The use-case surface every inbound (primary) adapter drives. Inbound adapters depend on this alone. */
+export interface ApplicationPort
+	extends
+		AdminPort,
+		MembersPort,
+		AuthPort,
+		ConfigPort,
+		OffersPort,
+		JudgmentsPort,
+		CatalogPort,
+		ScanPort {}

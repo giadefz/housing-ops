@@ -1,43 +1,76 @@
-import type { MarketStatus, Offer } from "../domain/offer.js";
+import type { MarketStatus } from "../domain/decision.js";
 import type { PublishResult } from "../ports/application.port.js";
 import type { EventBus } from "../ports/event-bus.port.js";
-import type { OfferStorePort } from "../ports/store.port.js";
+import type { MemberOffer, OfferStorePort } from "../ports/store.port.js";
 import type { PublishInput } from "../schemas/requests.js";
 
-/** The market statuses each re-publishable event selects. */
-const EVENT_STATUSES: Record<PublishInput["event"], MarketStatus[]> = {
-	"offer.passed": ["passed", "pending"],
+/** The events re-delivered from a member's feed rather than their judgments. */
+type FeedEvent = "offer.passed";
+
+/** A re-publishable judgment event. */
+type JudgmentEvent = Exclude<PublishInput["event"], FeedEvent>;
+
+/** The market statuses each judgment event selects. */
+const EVENT_STATUSES: Record<JudgmentEvent, MarketStatus[]> = {
 	"offer.screened": ["screened"],
 	"offer.shortlisted": ["shortlisted"],
 	"offer.closed": ["let", "sold", "gone"],
 };
 
-/** One request to re-deliver an event over stored offers. */
+/** One request to re-deliver an event over a member's feed or decisions. */
 export interface PublishNowRequest {
 	store: OfferStorePort;
 	events: EventBus;
+	memberId: string;
 	input: PublishInput;
 }
 
-/** Re-delivers an event for every stored offer currently in the matching state. */
+/** Re-delivers an event for every member offer currently in the matching state. */
 export async function publishNow(
 	request: PublishNowRequest,
 ): Promise<PublishResult> {
-	const { store, events, input } = request;
-	const offers = await eligibleOffers(store, input);
-	for (const offer of offers) await events.emit(input.event, { offer });
-	return { event: input.event, published: offers.length };
+	const { store, events, memberId, input } = request;
+	if (input.event === "offer.passed")
+		return publishFeed(store, events, memberId, input.limit);
+	const members = await eligibleOffers(
+		store,
+		memberId,
+		input.event,
+		input.limit,
+	);
+	for (const { offer, decision } of members)
+		await events.emit(input.event, { offer, decision });
+	return { event: input.event, published: members.length };
+}
+
+async function publishFeed(
+	store: OfferStorePort,
+	events: EventBus,
+	memberId: string,
+	limit: number,
+): Promise<PublishResult> {
+	const feed = await store.listFeedOffers(memberId, limit);
+	for (const { offer, feed: entry } of feed)
+		await events.emit("offer.passed", { offer, feed: entry });
+	return { event: "offer.passed", published: feed.length };
 }
 
 async function eligibleOffers(
 	store: OfferStorePort,
-	input: PublishInput,
-): Promise<Offer[]> {
-	const offers: Offer[] = [];
-	for (const status of EVENT_STATUSES[input.event]) {
-		const remaining = input.limit - offers.length;
+	memberId: string,
+	event: JudgmentEvent,
+	limit: number,
+): Promise<MemberOffer[]> {
+	const members: MemberOffer[] = [];
+	for (const status of EVENT_STATUSES[event]) {
+		const remaining = limit - members.length;
 		if (remaining <= 0) break;
-		offers.push(...(await store.listOffersByStatus(status, remaining)));
+		members.push(
+			...(await store.listMemberOffers(memberId, {
+				status,
+				limit: remaining,
+			})),
+		);
 	}
-	return offers;
+	return members;
 }

@@ -23,32 +23,32 @@ function emptyRoot(): string {
 }
 
 describe("storeFactory", () => {
-	it("throws when the workspace has no database", () => {
-		expect(() => storeFactory.open(emptyRoot())).toThrow(
+	it("rejects when the workspace has no database", async () => {
+		await expect(storeFactory.open(emptyRoot())).rejects.toThrow(
 			StoreNotInitializedError,
 		);
 	});
-	it("opens a handle once the database exists", () => {
+	it("opens a handle once the database exists", async () => {
 		const root = emptyRoot();
 		fs.mkdirSync(path.join(root, "data"), { recursive: true });
 		closeStore(openStore(path.join(root, "data", "housing.db")));
-		const handle = storeFactory.open(root);
+		const handle = await storeFactory.open(root);
 		expect(handle.store).toBeDefined();
 		handle.close();
 	});
 });
 
 describe("storeFactory.describe", () => {
-	it("reports no schema version before the store exists", () => {
-		expect(storeFactory.describe(emptyRoot())).toEqual({
+	it("reports no schema version before the store exists", async () => {
+		expect(await storeFactory.describe(emptyRoot())).toEqual({
 			location: "data/housing.db",
 			schemaVersion: null,
 		});
 	});
-	it("reports the applied version once initialised", () => {
+	it("reports the applied version once initialised", async () => {
 		const root = emptyRoot();
-		storeFactory.init(root);
-		expect(storeFactory.describe(root)).toEqual({
+		await storeFactory.init(root);
+		expect(await storeFactory.describe(root)).toEqual({
 			location: "data/housing.db",
 			schemaVersion: SCHEMA_VERSION,
 		});
@@ -56,9 +56,9 @@ describe("storeFactory.describe", () => {
 });
 
 describe("storeFactory.init", () => {
-	it("creates the store and reports its location and version", () => {
+	it("creates the store and reports its location and version", async () => {
 		const root = emptyRoot();
-		const description = storeFactory.init(root);
+		const description = await storeFactory.init(root);
 		expect(description.location).toBe("data/housing.db");
 		expect(description.schemaVersion).toBe(SCHEMA_VERSION);
 		expect(fs.existsSync(path.join(root, "data", "housing.db"))).toBe(true);

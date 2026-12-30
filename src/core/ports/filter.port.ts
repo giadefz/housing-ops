@@ -1,13 +1,13 @@
 import type { Dwelling } from "../domain/dwelling.js";
-import type { Offer } from "../domain/offer.js";
+import type { OfferFacts } from "../domain/offer.js";
 import type { Profile } from "../schemas/profile.js";
 
 /** Everything a filter may read: the sighting, the place, the profile, and comparables. */
 export interface FilterInput {
-	offer: Offer;
+	offer: OfferFacts;
 	dwelling: Dwelling;
 	profile: Profile;
-	comparables: Offer[];
+	comparables: OfferFacts[];
 }
 
 /** A filter's judgment: pass, fail with a reason, or skip (insufficient data). */

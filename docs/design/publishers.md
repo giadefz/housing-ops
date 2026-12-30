@@ -6,7 +6,8 @@ judge and never mutate the DB.
 
 ## Subscription and transport
 
-A publisher has two parts, declared in `publishers.yml`:
+A publisher has two parts, declared in the shared config's `publishers`
+section:
 
 - **Subscription (when)** — the `events` it listens to.
 - **Transport (how)** — the `type`. v1 ships one: `process`.
@@ -36,8 +37,9 @@ script. The webhook is an example script, not a bundled adapter (D41, D57).
 The milestones, each carrying `{ offer }` — the offer with its versions,
 analyses, and interactions, so a consumer never needs a second call:
 
-- `offer.passed` — an offer newly clears the filters (status `passed` or
-  `pending`). The fast, pre-agent signal.
+- `offer.passed` — an offer newly clears the pool and a member's feed. The
+  feed entry is `to-evaluate` (gate on) or `accepted` (gate off). The fast,
+  pre-agent signal; emitted per member at feed build.
 - `offer.screened` — triage said `screened`.
 - `offer.shortlisted` — analysis said `shortlist`.
 - `offer.closed` — the listing is `let`, `sold`, or `gone`.
@@ -59,8 +61,8 @@ change, not a state, so it is not re-publishable.
 
 ## Configuration
 
-`publishers.yml` (version 1) is its own config file, separate from
-`providers.yml`:
+Publishers are the `publishers` section of the shared config, separate from
+`providers`:
 
 ```yaml
 version: 1

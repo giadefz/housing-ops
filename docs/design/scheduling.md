@@ -5,7 +5,7 @@ judgement loop happen in a session later. housing-ops ships **no scheduler** —
 just recipes (D27). Run `housing-ops scan` from cron or launchd and the fetch →
 filter → store half runs with zero AI cost.
 
-Every command prints its JSON envelope to stdout and its logs to stderr, so
+Every command prints its JSON result to stdout and its logs to stderr, so
 redirect stderr to a log and stdout wherever you want the result.
 
 ## cron

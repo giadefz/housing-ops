@@ -1,36 +1,49 @@
 import yaml from "js-yaml";
-import {
-	CONFIG_FILES,
-	ConfigSchemas,
-	ExtensionApprovalSchema,
-	ExtensionsFileSchema,
-	type ConfigFile,
-	type ExtensionApproval,
-} from "../schemas/index.js";
+import { DEFAULT_MEMBER_ID } from "../domain/member.js";
 import { errorMessage } from "../errors/message.js";
-import { API_VERSION } from "../version.js";
 import type { Finding, ValidationReport } from "../ports/application.port.js";
 import type { StoreDescription } from "../ports/store.port.js";
+import type { Config } from "../schemas/config.js";
+import {
+	ExtensionApprovalSchema,
+	ExtensionsFileSchema,
+	type ExtensionApproval,
+} from "../schemas/index.js";
+import { InstanceSchema, type Instance } from "../schemas/instance.js";
+import type { Profile } from "../schemas/profile.js";
+import { API_VERSION } from "../version.js";
 
-/** Everything validation reads: raw config texts, current file hashes, the store's self-description, and the schema core expects. */
+/** Everything validation reads: the instance file, the store config and profiles, and the extension manifest. */
+export interface MemberProfile {
+	memberId: string;
+	profile: Profile | null;
+}
+
 export interface WorkspaceInput {
-	configTexts: Record<ConfigFile, string | null>;
+	instanceText: string | null;
+	config: Config | null;
+	profile: Profile | null;
+	configError?: string;
+	profileError?: string;
+	members: MemberProfile[];
+	extensionsText: string | null;
 	currentHashes: Record<string, string | null>;
 	store: StoreDescription;
 	expectedSchemaVersion: number;
 }
 
-const SETUP_HINT = "run housing-ops setup";
+const INIT_HINT = "run housing-ops init";
 
-/** Checks a workspace snapshot for config, approval, database, schema, and version problems. Pure: reads nothing, every input arrives in WorkspaceInput. */
+/** Checks an instance snapshot for config, approval, database, schema, and version problems. Pure. */
 export function validateWorkspace(input: WorkspaceInput): ValidationReport {
 	return {
 		findings: [
-			...validateConfigs(input.configTexts),
-			...verifyApprovals(
-				input.configTexts["extensions.yml"],
-				input.currentHashes,
-			),
+			validateInstance(input.instanceText),
+			validateStoreConfig(input.config, input.configError),
+			validateStoreProfile(input.profile, input.profileError),
+			...verifyApprovals(input.extensionsText, input.currentHashes),
+			...checkIdentity(input),
+			...validateMemberProfiles(input),
 			checkDatabase(input.store),
 			checkSchemaVersion(input),
 			checkApiVersion(),
@@ -38,29 +51,114 @@ export function validateWorkspace(input: WorkspaceInput): ValidationReport {
 	};
 }
 
-function validateConfigs(texts: Record<ConfigFile, string | null>): Finding[] {
-	return CONFIG_FILES.map((file) => validateConfig(file, texts[file]));
-}
-
-function validateConfig(file: ConfigFile, text: string | null): Finding {
-	if (text === null) return missingConfig(file);
+function validateInstance(text: string | null): Finding {
+	if (text === null) return missing("config.instance");
 	const parsed = parseYaml(text);
-	if (!parsed.ok) return invalidConfig(file, parsed.error);
-	const checked = ConfigSchemas[file].safeParse(parsed.data);
-	if (!checked.success) return invalidConfig(file, checked.error.message);
-	return { name: `config.${file}`, ok: true };
+	if (!parsed.ok) return invalid("config.instance", parsed.error);
+	const checked = InstanceSchema.safeParse(parsed.data);
+	if (!checked.success)
+		return invalid("config.instance", checked.error.message);
+	return { name: "config.instance", ok: true };
 }
 
-function missingConfig(file: ConfigFile): Finding {
+function validateStoreConfig(
+	config: Config | null,
+	error: string | undefined,
+): Finding {
+	if (error !== undefined)
+		return { name: "config.store", ok: false, detail: `corrupt: ${error}` };
+	if (config === null) return missing("config.store");
+	return { name: "config.store", ok: true };
+}
+
+function validateStoreProfile(
+	profile: Profile | null,
+	error: string | undefined,
+): Finding {
+	if (error !== undefined)
+		return { name: "profile", ok: false, detail: `corrupt: ${error}` };
+	if (profile === null) return missing("profile");
+	return { name: "profile", ok: true };
+}
+
+function missing(name: string): Finding {
+	return { name, ok: false, detail: `missing — ${INIT_HINT}` };
+}
+
+function invalid(name: string, reason: string): Finding {
+	return { name, ok: false, detail: `invalid: ${reason}` };
+}
+
+function checkIdentity(input: WorkspaceInput): Finding[] {
+	const instance = parseInstanceValue(input.instanceText);
+	if (instance === null || input.profile === null) return [];
+	return [
+		identityFinding(
+			"identity",
+			instance,
+			input.profile,
+			"the admin profile",
+		),
+	];
+}
+
+function validateMemberProfiles(input: WorkspaceInput): Finding[] {
+	const instance = parseInstanceValue(input.instanceText);
+	return input.members
+		.filter((member) => member.memberId !== DEFAULT_MEMBER_ID)
+		.flatMap((member) => memberFindings(member, instance));
+}
+
+function memberFindings(
+	member: MemberProfile,
+	instance: Instance | null,
+): Finding[] {
+	if (member.profile === null)
+		return [
+			{
+				name: `profile.${member.memberId}`,
+				ok: false,
+				detail: `missing — ${INIT_HINT}`,
+			},
+		];
+	const findings: Finding[] = [
+		{ name: `profile.${member.memberId}`, ok: true },
+	];
+	if (instance !== null)
+		findings.push(
+			identityFinding(
+				`identity.${member.memberId}`,
+				instance,
+				member.profile,
+				"the profile",
+			),
+		);
+	return findings;
+}
+
+function identityFinding(
+	name: string,
+	instance: Instance,
+	profile: Profile,
+	label: string,
+): Finding {
+	const mismatches: string[] = [];
+	if (instance.country !== profile.country) mismatches.push("country");
+	if (instance.market !== profile.market) mismatches.push("market");
+	if (mismatches.length === 0) return { name, ok: true };
 	return {
-		name: `config.${file}`,
+		name,
 		ok: false,
-		detail: `missing — ${SETUP_HINT}`,
+		detail: `instance.yml and ${label} disagree on ${mismatches.join(", ")}`,
 	};
 }
 
-function invalidConfig(file: ConfigFile, reason: string): Finding {
-	return { name: `config.${file}`, ok: false, detail: `invalid: ${reason}` };
+function parseInstanceValue(text: string | null): Instance | null {
+	if (text === null) return null;
+	const parsed = parseYaml(text);
+	if (!parsed.ok) return null;
+	const checked = InstanceSchema.safeParse(parsed.data);
+	return checked.success ? checked.data : null;
 }
 
 function parseYaml(
@@ -149,7 +247,7 @@ function verifyApprovalFile(
 function checkDatabase(store: StoreDescription): Finding {
 	if (store.schemaVersion !== null)
 		return { name: "db", ok: true, detail: `${store.location} present` };
-	return { name: "db", ok: false, detail: `not initialized — ${SETUP_HINT}` };
+	return { name: "db", ok: false, detail: `not initialized — ${INIT_HINT}` };
 }
 
 function checkApiVersion(): Finding {

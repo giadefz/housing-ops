@@ -105,13 +105,16 @@ npm link           # put `housing-ops` on your PATH (or use: npm run housing-ops
 ```
 
 Open the repo in your assistant and say *"set me up"* — or run
-`housing-ops setup`. Setup is a conversation: country (Ireland by default), rent
-or buy, budget, areas, must-haves, deal-breakers, the judgement gate. It writes
-your five config files and initialises the database.
+`housing-ops init --file bootstrap.json`. Setup is a conversation: country
+(Ireland by default), rent or buy, budget, areas, must-haves, deal-breakers,
+the judgement gate. It writes `instance.yml`, the shared config, and your admin
+profile, and initialises the database. A legacy file-based workspace uses
+`housing-ops config import`.
 
 Then **add a provider** — housing-ops ships none, by design. Tell your assistant
 *"write me a Daft provider"* and it follows `skills/write-provider/`: it writes a
-command that emits listing JSON, adds a `providers.yml` entry, and tests it.
+command that emits listing JSON, adds it to the shared provider config, and
+tests it.
 
 ```bash
 housing-ops provider test daft   # a capped sample, validated
@@ -126,24 +129,39 @@ housing-ops scan                 # fetch → filter → store (deterministic, ze
 …and in your assistant: *"what's new?"* — it triages the queue, analyses the
 keepers, and shows you the shortlist.
 
+## Run as a service
+
+`compose.yaml` packages the app with Keycloak and Postgres:
+
+```bash
+cp .env.example .env
+docker compose up --build -d
+```
+
+The app listens on `http://localhost:3000`, Keycloak on
+`http://localhost:8080`; see `docs/design/deploy.md` for bootstrap, invites,
+Google login, and production notes.
+
 ## Layout
 
 ```text
 src/
-  composition.ts         # the composition root: wires adapters into ApplicationPort
-  defaults.ts            # the bundled adapters
+  composition/           # the composition root: wires adapters into ApplicationPort
+  bundled.ts             # createApplication with the bundled adapters
   core/
-    domain/              # dwelling, offer, listing, country-pack — pure, zod only
+    domain/              # dwelling, offer, member, decision, feed, country-pack — pure
     ports/               # provider, filter, store, publisher, event bus, clock
-    services/            # use cases: validate, setup, scan, queue, verdict, publish…
-    schemas/             # the five config files + the request contracts
+    services/            # use cases: init, config, scan, feed, queue, verdict, publish…
+    schemas/             # instance, shared config, profiles, requests
     errors/              # typed errors the wire layer maps to failure codes
   adapters/
-    primary/cli/         # argv, dispatch, commands/, envelope printing (entry point)
-    secondary/           # workspace, storage/sqlite, providers, filters, publishers
+    primary/cli/         # argv, dispatch, commands/, result printing
+    primary/http/        # JSON HTTP API, auth seam, Keycloak BFF
+    secondary/           # workspace, storage (sqlite, postgres), providers, filters, publishers
   countries/ie/          # the Ireland pack
 providers.local/  filters.local/   # yours (approved + hash-pinned in extensions.yml)
-config/                  # profile, pipeline, providers, publishers, extensions (.yml)
+instance.yml             # deployment identity (version, name, country, market, interfaces)
+config/extensions.yml    # approvals for local modules
 data/                    # housing.db (gitignored) — your history lives here
 docs/design/             # the contracts the agent reads
 tests/
@@ -151,13 +169,14 @@ tests/
 
 ## Extending housing-ops
 
-- **Add a provider:** point `providers.yml` at any external command that emits
-  listing JSON, or drop a module in `providers.local/`. Approve it once; the
-  core pins and verifies it from then on.
+- **Add a provider:** add a process entry to the shared provider config with
+  `config set` (`config get` → edit → `config set`), or drop a module in
+  `providers.local/`. Approve local code once; the core pins and verifies it
+  from then on.
 - **Add a filter:** describe it to your assistant — it writes the module,
   dry-runs it against listings you already have, and asks for approval.
-- **Add a publisher:** point `publishers.yml` at any command that reads the
-  event envelope on stdin; subscribe to `offer.passed`, `offer.screened`,
+- **Add a publisher:** add a process entry to the shared publisher config with
+  `config set`; subscribe to `offer.passed`, `offer.screened`,
   `offer.shortlisted`, `offer.closed`, or `offer.updated` (price drops).
 - **Swap storage:** implement the store port; SQLite stays the default.
 

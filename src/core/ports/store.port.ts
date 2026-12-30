@@ -1,12 +1,72 @@
 import type { Analysis, Interaction } from "../domain/analysis.js";
-import type { Dwelling } from "../domain/dwelling.js";
 import type {
+	Decision,
 	MarketOutcome,
 	MarketStatus,
-	Offer,
 	UserStatus,
-} from "../domain/offer.js";
+} from "../domain/decision.js";
+import type { Dwelling } from "../domain/dwelling.js";
+import type { FeedCursor, FeedEntry } from "../domain/feed.js";
+import type { Identity, Invite, Member } from "../domain/member.js";
+import type { Offer, OfferFacts } from "../domain/offer.js";
+import type { QueueView } from "../domain/queue.js";
 import type { Verdict } from "../domain/verdict.js";
+import type { Config } from "../schemas/config.js";
+import type { Profile } from "../schemas/profile.js";
+
+/** An offer together with one member's standing on it. */
+export interface MemberOffer {
+	offer: Offer;
+	decision: Decision;
+}
+
+/** An offer together with a member's feed entry. */
+export interface FeedOffer {
+	offer: Offer;
+	feed: FeedEntry;
+}
+
+/** One pool row offered to a feed fill, with the member's judgment and feed membership. */
+export interface PoolCandidate {
+	offer: OfferFacts;
+	dwelling: Dwelling;
+	enteredAt: string;
+	marketStatus?: MarketStatus;
+	inFeed: boolean;
+}
+
+/** A bounded page below a member's feed cursor. */
+export interface PoolBatchQuery {
+	memberId: string;
+	cursor: FeedCursor | null;
+	limit: number;
+}
+
+/** One filter verdict on an offer during a scan run. */
+export interface ScanVerdict {
+	offerId: string;
+	verdict: Verdict;
+}
+
+/** One pool entry to add during a scan batch. */
+export interface PoolEntryRecord {
+	offerId: string;
+	enteredAt: string;
+}
+
+/** The writes one scan batch commits together. */
+export interface ScanBatchWrite {
+	dwellings: Dwelling[];
+	offers: Offer[];
+	verdicts: ScanVerdict[];
+	pool: PoolEntryRecord[];
+}
+
+/** Stored pool membership after a batch write: the first entered_at wins. */
+export interface StoredPoolEntry {
+	offerId: string;
+	enteredAt: string;
+}
 
 /** One queue entry. Compact by design: full payloads come from findOffer. */
 export interface OfferSummary {
@@ -17,7 +77,7 @@ export interface OfferSummary {
 	bedrooms?: number;
 	sizeM2?: number;
 	layout: string;
-	marketStatus: MarketStatus;
+	marketStatus?: MarketStatus;
 	userStatus: UserStatus;
 	fetchedAt: string;
 }
@@ -62,7 +122,7 @@ export interface DeadLetterEntry {
 
 /** A stored offer together with its dwelling, for pipeline dry-runs. */
 export interface StoredOfferDetail {
-	offer: Offer;
+	offer: OfferFacts;
 	dwelling: Dwelling;
 }
 
@@ -73,16 +133,78 @@ export interface MarketOutcomeEvent {
 	runId?: string;
 }
 
+/** A member's offers filtered to one market status, capped by a limit. */
+export interface OfferStatusQuery {
+	status: MarketStatus;
+	limit: number;
+}
+
+/** One page of a queue view. */
+export interface QueueViewQuery {
+	view: QueueView;
+	limit: number;
+}
+
+/** A market outcome to apply, with the offer and every decision it closes. */
+export interface MarketOutcomeCommand {
+	offer: Offer;
+	decisions: Decision[];
+	event: MarketOutcomeEvent;
+}
+
 /** Persists and queries offers. Implemented by storage adapters. */
 export interface OfferStorePort {
 	saveDwelling(dwelling: Dwelling): Promise<void>;
 	findDwellingByAddressKey(addressKey: string): Promise<Dwelling | null>;
+	findDwellingsByAddressKeys(addressKeys: string[]): Promise<Dwelling[]>;
 	saveOffer(offer: Offer): Promise<void>;
+	findOffersByListing(
+		provider: string,
+		listingIds: string[],
+	): Promise<Offer[]>;
+	saveScanBatch(
+		runId: string,
+		batch: ScanBatchWrite,
+	): Promise<StoredPoolEntry[]>;
+	readConfig(): Promise<Config | null>;
+	writeConfig(config: Config): Promise<void>;
+	readMemberProfile(memberId: string): Promise<Profile | null>;
+	writeMemberProfile(memberId: string, profile: Profile): Promise<void>;
+	listMembers(): Promise<Member[]>;
+	resolveMemberIdentity(
+		identity: Identity,
+		createdAt: string,
+	): Promise<Member | null>;
+	saveInvite(invite: Invite): Promise<void>;
+	listInvites(): Promise<Invite[]>;
+	addToPool(offerId: string, enteredAt: string): Promise<string>;
+	addToFeed(entry: FeedEntry): Promise<void>;
+	addFeedEntries(entries: FeedEntry[]): Promise<void>;
+	findFeedEntry(memberId: string, offerId: string): Promise<FeedEntry | null>;
+	findFeedEntries(memberId: string, offerIds: string[]): Promise<FeedEntry[]>;
+	listFeedOffers(memberId: string, limit: number): Promise<FeedOffer[]>;
+	findFeedCursor(memberId: string): Promise<FeedCursor | null>;
+	saveFeedCursor(cursor: FeedCursor): Promise<void>;
+	deleteFeedCursor(memberId: string): Promise<void>;
+	resetFeed(memberId: string): Promise<void>;
+	listPoolBatch(query: PoolBatchQuery): Promise<PoolCandidate[]>;
+	countFeed(memberId: string): Promise<number>;
+	countUnjudged(memberId: string): Promise<number>;
+	clearFeed(memberId: string): Promise<void>;
 	findOffer(id: string): Promise<Offer | null>;
+	findOffers(ids: string[]): Promise<Offer[]>;
 	findOfferByListing(
 		provider: string,
 		listingId: string,
 	): Promise<Offer | null>;
+	findDecision(memberId: string, offerId: string): Promise<Decision | null>;
+	findDecisions(memberId: string, offerIds: string[]): Promise<Decision[]>;
+	listDecisionsForOffer(offerId: string): Promise<Decision[]>;
+	saveDecision(decision: Decision): Promise<void>;
+	listMemberOffers(
+		memberId: string,
+		query: OfferStatusQuery,
+	): Promise<MemberOffer[]>;
 	recordVerdict(
 		offerId: string,
 		runId: string,
@@ -90,16 +212,17 @@ export interface OfferStorePort {
 	): Promise<void>;
 	listVerdicts(offerId: string): Promise<Verdict[]>;
 	recordAnalysis(analysis: Analysis): Promise<void>;
+	listAnalyses(memberId: string, offerId: string): Promise<Analysis[]>;
 	recordInteraction(interaction: Interaction): Promise<void>;
-	listQueue(status: MarketStatus, limit: number): Promise<OfferSummary[]>;
-	listOffersByStatus(status: MarketStatus, limit: number): Promise<Offer[]>;
-	countOffersByStatus(status: MarketStatus): Promise<number>;
-	loadDigest(): Promise<DigestData>;
+	listInteractions(memberId: string, offerId: string): Promise<Interaction[]>;
+	listQueue(memberId: string, query: QueueViewQuery): Promise<OfferSummary[]>;
+	countQueue(memberId: string, view: QueueView): Promise<number>;
+	loadDigest(memberId: string): Promise<DigestData>;
 	listStoredOffers(limit: number): Promise<StoredOfferDetail[]>;
 	startRun(provider: string): Promise<string>;
 	finishRun(runId: string, stats: RunStats): Promise<void>;
 	recordDeadLetter(entry: DeadLetterEntry): Promise<void>;
-	recordMarketOutcome(offer: Offer, event: MarketOutcomeEvent): Promise<void>;
+	recordMarketOutcome(command: MarketOutcomeCommand): Promise<void>;
 }
 
 /** An open store plus its lifecycle. What composition holds and closes. */
@@ -120,7 +243,7 @@ export interface StoreDescription {
 export interface StoreFactory {
 	/** The schema version this factory migrates to. */
 	targetSchemaVersion: number;
-	open(workspaceRoot: string): StoreHandle;
-	describe(workspaceRoot: string): StoreDescription;
-	init(workspaceRoot: string): StoreDescription;
+	open(workspaceRoot: string): Promise<StoreHandle>;
+	describe(workspaceRoot: string): Promise<StoreDescription>;
+	init(workspaceRoot: string): Promise<StoreDescription>;
 }

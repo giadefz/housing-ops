@@ -1,16 +1,17 @@
 # Filters
 
 A filter is a pure judgment over one offer: no network, no side effects, no
-memory beyond what the context hands it. The pipeline runs them in
-`pipeline.yml` order and records every verdict.
+memory beyond what the context hands it. The pipeline runs them in the shared
+config's `pipeline` order and records every verdict.
 
 ## The contract (v0 — provisional)
 
 A filter has an id and a pure `evaluate`. `evaluate` receives the offer, the
 dwelling, the profile, and comparables from history, and returns a **decision**:
 pass; fail with a reason; or skip with a reason (insufficient data). Parameters
-come from the profile (`profile.yml`) — there is no per-filter config, so
-preferences live in one place.
+come from the acting profile (the admin profile for the pool, the member's
+profile for the feed) — there is no per-filter config, so preferences live in
+one place.
 
 A filter may declare a `country`; it is excluded from the pipeline (and shown
 `available: false`) when the active country differs. Generic filters leave it
@@ -25,7 +26,7 @@ provider data. Prefer small filters with sharp reasons — the agent reads these
 reasons during triage. Comparables are read-only stored offers (for price-outlier
 checks), never other filters' internals.
 
-## Pipeline file
+## Pipeline config
 
 ```yaml
 version: 1
@@ -56,4 +57,4 @@ The harness writes the module into `filters.local/`, runs
 `filter check <id>` — schema validation plus a dry-run against stored
 offers showing the verdict distribution with examples — and asks you to
 approve. Approval records the hash (`config.md`); only then can the filter be
-enabled in `pipeline.yml`.
+enabled in the shared config's pipeline.

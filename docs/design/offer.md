@@ -16,9 +16,10 @@ dwelling.
   Eircode, …) live in pack-validated `attributes`.
 - **Offer** — identity is the provider plus its native listing id. Carries the
   url, the market (rent or buy), the price, images, description, posting and
-  fetch times, the market and user statuses, and the versions, analyses, and
-  interactions below. `id` is ours and stable; `listing_id` is the provider's
-  stable id and, with `url`, the dedup key.
+  fetch times, and its versions. Judgments, reactions, and analyses belong to a
+  **member**, not the shared offer; `offer get` assembles them for one member.
+  `id` is ours and stable; `listing_id` is the provider's stable id and, with
+  `url`, the dedup key.
 
 Missing fields stay missing — filters `skip` on absence per their own `missing`
 policy (`filters.md`), never on invented defaults.
@@ -36,30 +37,35 @@ Providers emit one JSON object per line (JSONL) on stdout, or a JSON array.
 Anything failing the schema goes to dead-letter with the validation error
 attached.
 
-## Status lifecycle
+## Pool, feed, and decisions
 
-An offer carries two independent statuses: **market** (where the listing is)
-and **user** (how you relate to it). They move on their own and never overwrite
-each other — a reaction leaves the market status alone, and a judgment leaves
-the user status alone.
+Three layers, each with one job:
 
-Market: `seen → passed | pending`. The agent judges in two tiers: triage
-(`pending`/`passed → screened | rejected | held`), then analyse
-(`screened → shortlisted | rejected | held`). `screened` is a triage-only
-verdict; `shortlist` is analysis-only. A later judgment supersedes an earlier
-one, both kept in history. `seen` means the offer is in the market and not yet
-queued; an offer that fails the filters stays `seen` and carries that run's
-failing verdict, so a later scan re-evaluates it against changed preferences.
-`let`, `sold`, and `gone` close the listing and are final.
+- **Pool** — shared, durable filter membership. An offer enters the pool when
+  it passes the **admin profile** (the pool filter). Failing a later scan does
+  not remove it; offers and dwellings are kept regardless.
+- **Feed** — a member's disposable filter result over the pool, built with
+  their own profile. `to-evaluate` waits for judgment when the gate is on;
+  `accepted` flows straight through when it is off. Judged offers stay in the
+  feed.
+- **Decision** — a member's durable judgment on one offer, keyed
+  `(member, offer)`. It holds an optional **market status**, a **user status**,
+  and is created lazily at the first judgment or reaction.
 
-User: `none → viewed | favorited | viewing_requested | visited | rejected_by_user`.
-A reaction sets the user status; `shared` records the interaction but leaves it
-untouched. Closed listings accept no reactions.
+Market statuses are judgment only: `screened`, `shortlisted`, `rejected`,
+`held`, `let`, `sold`, `gone`. A filter pass is membership, not a status, so
+there is no `seen`/`passed`/`pending`. Triage moves a decision to `screened`,
+`rejected`, or `held`; analyse moves a `screened` decision to `shortlisted`,
+`rejected`, or `held`. `screened` is triage-only; `shortlist` is
+analysis-only. `let`, `sold`, and `gone` close the listing and are final.
 
-Transitions are append-only events; the current statuses are derived, so the
-full history of a listing is always recoverable. A favorited listing flipping
-to `gone` is surfaced explicitly in the next review session ("you may have
-missed this one").
+User status: `none → viewed | favorited | viewing_requested | visited |
+rejected_by_user`. A reaction sets the user status; `shared` records the
+interaction but leaves it untouched. Closed listings accept no reactions.
+
+Analyses, interactions, and market events are append-only; the decision holds
+the current status. A favorited listing flipping to `gone` is surfaced
+explicitly in the next review session ("you may have missed this one").
 
 ## Staleness and delisting
 
@@ -84,4 +90,4 @@ recommendation and confidence, the author (agent or user), and the timestamp.
 Written by `interact`: an id, the offer, the action (viewed, favorited,
 rejected, viewing-requested, visited, shared), an optional reason, and the
 timestamp. `viewed` is recorded when the agent surfaces an offer in a session,
-so the digest can distinguish "seen" from "never shown".
+so the digest can distinguish "viewed" from "never shown".
