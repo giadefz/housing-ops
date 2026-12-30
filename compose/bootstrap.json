@@ -1,0 +1,30 @@
+{
+	"instance": {
+		"version": 1,
+		"name": "Home",
+		"country": "ie",
+		"market": "rent",
+		"interfaces": ["http", "cli"],
+		"auth": {
+			"issuer": "http://localhost:8080/realms/housing-ops",
+			"clientId": "housing-ops",
+			"audience": "housing-ops"
+		}
+	},
+	"profile": {
+		"market": "rent",
+		"country": "ie",
+		"budget": { "max": 2200, "currency": "EUR" },
+		"areas": ["Dublin 8"],
+		"gate": true,
+		"recheckHours": 48
+	},
+	"config": {
+		"pipeline": {
+			"version": 1,
+			"filters": [{ "id": "budget", "enabled": true, "missing": "skip" }]
+		},
+		"providers": { "version": 1, "providers": [] },
+		"publishers": { "version": 1, "publishers": [] }
+	}
+}

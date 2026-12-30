@@ -48,6 +48,7 @@ function authOptions(input: {
 			clientId: auth.clientId,
 			audience: auth.audience,
 			clientSecret: process.env["HOUSING_OPS_CLIENT_SECRET"],
+			internalUrl: process.env["HOUSING_OPS_OIDC_INTERNAL_URL"],
 			publicUrl: input.publicUrl,
 			app: input.app,
 			log,

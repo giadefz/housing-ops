@@ -129,6 +129,19 @@ housing-ops scan                 # fetch → filter → store (deterministic, ze
 …and in your assistant: *"what's new?"* — it triages the queue, analyses the
 keepers, and shows you the shortlist.
 
+## Run as a service
+
+`compose.yaml` packages the app with Keycloak and Postgres:
+
+```bash
+cp .env.example .env
+docker compose up --build -d
+```
+
+The app listens on `http://localhost:3000`, Keycloak on
+`http://localhost:8080`; see `docs/design/deploy.md` for bootstrap, invites,
+Google login, and production notes.
+
 ## Layout
 
 ```text
@@ -142,8 +155,9 @@ src/
     schemas/             # instance, shared config, profiles, requests
     errors/              # typed errors the wire layer maps to failure codes
   adapters/
-    primary/cli/         # argv, dispatch, commands/, result printing (entry point)
-    secondary/           # workspace, storage/sqlite, providers, filters, publishers
+    primary/cli/         # argv, dispatch, commands/, result printing
+    primary/http/        # JSON HTTP API, auth seam, Keycloak BFF
+    secondary/           # workspace, storage (sqlite, postgres), providers, filters, publishers
   countries/ie/          # the Ireland pack
 providers.local/  filters.local/   # yours (approved + hash-pinned in extensions.yml)
 instance.yml             # deployment identity (version, name, country, market, interfaces)

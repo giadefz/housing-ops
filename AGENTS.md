@@ -68,6 +68,8 @@ to end rather than improvising.
   commands and their JSON results (stdout = result, stderr = logs).
 - **Editing config** — `docs/design/config.md`: `instance.yml`, the store's
   shared config and profiles, and `extensions.yml`.
+- **Running the service / compose** — `docs/design/deploy.md`: app +
+  Keycloak + Postgres, bootstrap, invites, and hosted settings.
 - **Adding a source** ("add a provider", "scrape <portal>") —
   `skills/write-provider/`: how to write and test one.
 - **Pushing matches elsewhere** ("notify me", "Telegram", "webhook", "add a

@@ -18,6 +18,7 @@ export interface KeycloakAuthOptions {
 	clientId: string;
 	audience?: string;
 	clientSecret?: string;
+	internalUrl?: string;
 	publicUrl: string;
 	app: ApplicationPort;
 	sessionTtlMs?: number;
@@ -34,6 +35,7 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 		issuer: options.issuer,
 		clientId: options.clientId,
 		clientSecret: options.clientSecret,
+		internalUrl: options.internalUrl,
 	});
 	const sessions = new MemoryAuthStore(
 		options.sessionTtlMs ?? DEFAULT_SESSION_TTL_MS,

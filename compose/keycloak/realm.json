@@ -1,0 +1,57 @@
+{
+	"realm": "housing-ops",
+	"enabled": true,
+	"sslRequired": "external",
+	"registrationAllowed": false,
+	"loginWithEmailAllowed": true,
+	"duplicateEmailsAllowed": false,
+	"editUsernameAllowed": false,
+	"clients": [
+		{
+			"clientId": "housing-ops",
+			"name": "housing-ops",
+			"enabled": true,
+			"protocol": "openid-connect",
+			"publicClient": false,
+			"secret": "housing-ops-dev-secret",
+			"standardFlowEnabled": true,
+			"implicitFlowEnabled": false,
+			"directAccessGrantsEnabled": false,
+			"serviceAccountsEnabled": false,
+			"rootUrl": "http://localhost:3000",
+			"baseUrl": "/",
+			"redirectUris": ["http://localhost:3000/auth/callback"],
+			"webOrigins": ["http://localhost:3000"],
+			"attributes": {
+				"pkce.code.challenge.method": "S256",
+				"post.logout.redirect.uris": "http://localhost:3000/*"
+			},
+			"defaultClientScopes": [
+				"profile",
+				"email",
+				"web-origins",
+				"acr",
+				"roles"
+			],
+			"optionalClientScopes": [
+				"address",
+				"phone",
+				"offline_access",
+				"microprofile-jwt"
+			],
+			"protocolMappers": [
+				{
+					"name": "housing-ops-audience",
+					"protocol": "openid-connect",
+					"protocolMapper": "oidc-audience-mapper",
+					"consentRequired": false,
+					"config": {
+						"included.client.audience": "housing-ops",
+						"id.token.claim": "false",
+						"access.token.claim": "true"
+					}
+				}
+			]
+		}
+	]
+}

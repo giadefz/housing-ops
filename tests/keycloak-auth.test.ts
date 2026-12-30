@@ -7,6 +7,7 @@ import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHttpServer } from "../src/adapters/primary/http/server.js";
 import { createKeycloakAuth } from "../src/adapters/primary/http/keycloak/auth.js";
+import { createOidcClient } from "../src/adapters/primary/http/keycloak/oidc.js";
 import type { Result } from "../src/adapters/primary/shared/result.js";
 import { createApplication } from "../src/bundled.js";
 import type { ApplicationPort } from "../src/core/ports/application.port.js";
@@ -468,5 +469,97 @@ describe("keycloak auth", () => {
 			redirect: "manual",
 		});
 		expect(missing.status).toBe(401);
+	});
+
+	it("fetches discovery and backchannel endpoints from the internal origin", async () => {
+		const key = await generateKeyPair("RS256");
+		const jwk = {
+			...(await exportJWK(key.publicKey)),
+			kid: "internal-key",
+			alg: "RS256",
+			use: "sig",
+		};
+		const publicIssuer = "http://public.example/realms/housing-ops";
+		let base = "";
+		const server = http.createServer((request, response) => {
+			const url = new URL(request.url ?? "/", "http://localhost");
+			if (url.pathname === "/.well-known/openid-configuration") {
+				sendJson(response, 200, {
+					issuer: publicIssuer,
+					authorization_endpoint: `${publicIssuer}/protocol/openid-connect/auth`,
+					token_endpoint: `${publicIssuer}/protocol/openid-connect/token`,
+					jwks_uri: `${publicIssuer}/protocol/openid-connect/certs`,
+				});
+				return;
+			}
+			if (
+				url.pathname ===
+				"/realms/housing-ops/protocol/openid-connect/certs"
+			) {
+				sendJson(response, 200, { keys: [jwk] });
+				return;
+			}
+			if (
+				url.pathname ===
+				"/realms/housing-ops/protocol/openid-connect/token"
+			) {
+				void tokenResponse(request, response);
+				return;
+			}
+			sendJson(response, 404, {});
+		});
+		async function tokenResponse(
+			request: http.IncomingMessage,
+			response: http.ServerResponse,
+		): Promise<void> {
+			for await (const _chunk of request) {
+				// drain the request body before answering
+			}
+			const idToken = await new SignJWT({
+				sub: "kc-internal",
+				email: "internal@example.com",
+			})
+				.setProtectedHeader({ alg: "RS256", kid: "internal-key" })
+				.setIssuer(publicIssuer)
+				.setAudience("housing-ops")
+				.setIssuedAt()
+				.setExpirationTime("5m")
+				.sign(key.privateKey);
+			sendJson(response, 200, { id_token: idToken });
+		}
+		await new Promise<void>((resolve) =>
+			server.listen(0, "127.0.0.1", resolve),
+		);
+		cleanups.push(
+			() => new Promise<void>((resolve) => server.close(() => resolve())),
+		);
+		const address = server.address();
+		if (address === null || typeof address === "string")
+			throw new Error("internal idp did not bind");
+		base = `http://127.0.0.1:${address.port}`;
+		const client = createOidcClient({
+			issuer: publicIssuer,
+			clientId: "housing-ops",
+			internalUrl: base,
+		});
+		const discovery = await client.discovery();
+		expect(discovery.authorization_endpoint).toBe(
+			`${publicIssuer}/protocol/openid-connect/auth`,
+		);
+		expect(discovery.token_endpoint).toBe(
+			`${base}/realms/housing-ops/protocol/openid-connect/token`,
+		);
+		expect(discovery.jwks_uri).toBe(
+			`${base}/realms/housing-ops/protocol/openid-connect/certs`,
+		);
+		const idToken = await client.exchangeCode({
+			code: "code",
+			redirectUri: "http://localhost:3000/auth/callback",
+			codeVerifier: "verifier",
+		});
+		const claims = await client.verify(idToken, {
+			audience: "housing-ops",
+		});
+		expect(claims.subject).toBe("kc-internal");
 	});
 });

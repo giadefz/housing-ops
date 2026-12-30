@@ -27,6 +27,8 @@ export interface OidcClientConfig {
 	issuer: string;
 	clientId: string;
 	clientSecret?: string;
+	/** Internal base origin for backchannel calls (discovery, token, JWKS) when the public issuer is not reachable from the server. */
+	internalUrl?: string;
 }
 
 export interface OidcClient {
@@ -48,7 +50,10 @@ export function createOidcClient(config: OidcClientConfig): OidcClient {
 	let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 	return {
 		discovery: () => {
-			discoveryPromise ??= fetchDiscovery(config.issuer);
+			discoveryPromise ??= fetchDiscovery(
+				config.issuer,
+				config.internalUrl,
+			);
 			return discoveryPromise;
 		},
 		async verify(token, options) {
@@ -96,13 +101,19 @@ export function createOidcClient(config: OidcClientConfig): OidcClient {
 
 	async function ensureDiscovery(): Promise<OidcDiscovery> {
 		if (discoveryPromise === null)
-			discoveryPromise = fetchDiscovery(config.issuer);
+			discoveryPromise = fetchDiscovery(
+				config.issuer,
+				config.internalUrl,
+			);
 		return discoveryPromise;
 	}
 }
 
-async function fetchDiscovery(issuer: string): Promise<OidcDiscovery> {
-	const base = issuer.replace(/\/+$/, "");
+async function fetchDiscovery(
+	issuer: string,
+	internalUrl?: string,
+): Promise<OidcDiscovery> {
+	const base = (internalUrl ?? issuer).replace(/\/+$/, "");
 	const response = await fetch(`${base}/.well-known/openid-configuration`);
 	if (!response.ok)
 		throw new OidcError(`discovery failed: ${response.status}`);
@@ -113,9 +124,26 @@ async function fetchDiscovery(issuer: string): Promise<OidcDiscovery> {
 			document,
 			"authorization_endpoint",
 		),
-		token_endpoint: requireString(document, "token_endpoint"),
-		jwks_uri: requireString(document, "jwks_uri"),
+		token_endpoint: rewriteOrigin(
+			requireString(document, "token_endpoint"),
+			internalUrl,
+		),
+		jwks_uri: rewriteOrigin(
+			requireString(document, "jwks_uri"),
+			internalUrl,
+		),
 	};
+}
+
+/** Replaces an endpoint's origin with the internal base origin, keeping its path. */
+function rewriteOrigin(endpoint: string, internalUrl?: string): string {
+	if (internalUrl === undefined) return endpoint;
+	const internal = new URL(internalUrl);
+	const discovered = new URL(endpoint);
+	discovered.protocol = internal.protocol;
+	discovered.hostname = internal.hostname;
+	discovered.port = internal.port;
+	return discovered.toString();
 }
 
 function requireString(document: Record<string, unknown>, key: string): string {
