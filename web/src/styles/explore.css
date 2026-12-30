@@ -1,0 +1,576 @@
+.explore {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.paired {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+	padding: 0 16px 8px;
+}
+
+.paired::before,
+.paired::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: #ecdcda;
+}
+
+.paired p {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 14px 4px 5px;
+	border: 1px solid var(--line);
+	border-radius: 99px;
+	background: #fff;
+	box-shadow: 0 2px 8px rgba(30, 41, 59, 0.06);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.faces {
+	display: flex;
+}
+
+.faces .avatar {
+	border: 1.5px solid #fff;
+}
+
+.faces .avatar + .avatar {
+	margin-left: -8px;
+}
+
+.stack {
+	position: relative;
+	z-index: 1;
+	flex: 1;
+	min-height: 0;
+	margin: 0 14px;
+}
+
+.card {
+	--dx: 0px;
+	--dy: 0px;
+	--turn: 0deg;
+	--like: 0;
+	--pass: 0;
+	--favourite: 0;
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 24px;
+	background: #fff;
+	box-shadow: 0 8px 24px rgba(30, 41, 59, 0.12);
+	transform: translate(var(--dx), var(--dy)) rotate(var(--turn));
+	transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1.15);
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.card.under {
+	z-index: 1;
+	transform: translateY(9px) scale(0.955);
+}
+
+.card.top {
+	z-index: 2;
+}
+
+/* The drawings are costly to rotate: give them their own layer before the first drag, not during it. */
+.card.top .picture,
+.card.leaving .picture {
+	will-change: transform;
+}
+
+.card.dragging {
+	transition: none;
+	cursor: grabbing;
+	will-change: transform;
+}
+
+.card.leaving {
+	z-index: 3;
+	pointer-events: none;
+	animation: 0.36s ease-in forwards;
+}
+
+.leave-like {
+	--like: 1;
+}
+
+.leave-boost {
+	--like: 1;
+}
+
+.leave-pass {
+	--pass: 1;
+}
+
+.leave-favourite {
+	--favourite: 1;
+}
+
+.card.leaving.leave-like {
+	animation-name: fly-right;
+}
+
+.card.leaving.leave-pass {
+	animation-name: fly-left;
+}
+
+.card.leaving.leave-favourite,
+.card.leaving.leave-boost {
+	animation-name: fly-up;
+}
+
+.card.back-like {
+	animation: fly-right 0.3s ease-out reverse;
+}
+
+.card.back-pass {
+	animation: fly-left 0.3s ease-out reverse;
+}
+
+.card.back-favourite,
+.card.back-boost {
+	animation: fly-up 0.3s ease-out reverse;
+}
+
+@keyframes fly-right {
+	to {
+		transform: translate(125%, -4%) rotate(20deg);
+		opacity: 0.4;
+	}
+}
+
+@keyframes fly-left {
+	to {
+		transform: translate(-125%, -4%) rotate(-20deg);
+		opacity: 0.4;
+	}
+}
+
+@keyframes fly-up {
+	to {
+		transform: translate(0, -120%) rotate(-4deg);
+		opacity: 0.3;
+	}
+}
+
+.photo {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	background: #efe3da;
+}
+
+.photo > .picture {
+	position: absolute;
+	inset: 0;
+}
+
+.ticks {
+	position: absolute;
+	z-index: 1;
+	top: 9px;
+	right: 12px;
+	left: 12px;
+	display: flex;
+	gap: 4px;
+	pointer-events: none;
+}
+
+/* A shade behind the dashes, so they never read as part of the picture. */
+.photo:has(.ticks)::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	right: 0;
+	left: 0;
+	height: 44px;
+	background: linear-gradient(rgba(15, 23, 42, 0.38), transparent);
+	pointer-events: none;
+}
+
+.ticks span {
+	flex: 1;
+	height: 4px;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.45);
+}
+
+.ticks span.on {
+	background: #fff;
+}
+
+.half {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 50%;
+}
+
+.half.left {
+	left: 0;
+}
+
+.half.right {
+	right: 0;
+}
+
+.half:focus-visible,
+.info .open:focus-visible {
+	outline-offset: -5px;
+}
+
+.half:focus-visible {
+	border-radius: 20px;
+}
+
+.no-photo {
+	position: absolute;
+	top: 14px;
+	left: 50%;
+	padding: 4px 12px;
+	border-radius: 99px;
+	background: rgba(255, 255, 255, 0.94);
+	font-size: 13px;
+	font-weight: 700;
+	white-space: nowrap;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+
+.caption {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	padding: 34px 14px 10px;
+	background: linear-gradient(
+		to top,
+		rgba(15, 23, 42, 0.86) 0,
+		rgba(15, 23, 42, 0.7) 34px,
+		rgba(15, 23, 42, 0) 100%
+	);
+	color: #fff;
+	pointer-events: none;
+}
+
+.price {
+	padding: 4px 12px;
+	border-radius: 10px;
+	background: var(--navy);
+	font-size: 20px;
+	font-weight: 800;
+}
+
+.where {
+	font-size: 14px;
+	font-weight: 600;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.info {
+	position: relative;
+	flex: none;
+	padding: 10px 14px 12px;
+}
+
+.info h2 {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	font-size: 18px;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.info .specs {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+.info .open {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	border-radius: 0 0 22px 22px;
+}
+
+.stamp {
+	position: absolute;
+	top: 36px;
+	padding: 3px 14px;
+	border: 4px solid currentcolor;
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.92);
+	font-size: 30px;
+	font-weight: 900;
+	letter-spacing: 2px;
+	pointer-events: none;
+}
+
+.stamp.like {
+	left: 18px;
+	color: #047857;
+	opacity: var(--like);
+	transform: rotate(-12deg);
+}
+
+.stamp.pass {
+	right: 18px;
+	color: #b91c1c;
+	opacity: var(--pass);
+	transform: rotate(12deg);
+}
+
+.stamp.favourite {
+	top: 34%;
+	left: 50%;
+	color: #1d4ed8;
+	opacity: var(--favourite);
+	transform: translateX(-50%) rotate(-6deg);
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	align-items: flex-start;
+	justify-content: center;
+	gap: clamp(10px, 4.4vw, 20px);
+	padding: 14px 8px 6px;
+}
+
+.round {
+	display: flex;
+	flex-direction: column;
+	flex: none;
+	align-items: center;
+	gap: 3px;
+	width: 60px;
+	border-radius: 30px;
+}
+
+.disc,
+.round.small {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 1.5px solid var(--tint);
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 6px 16px rgba(30, 41, 59, 0.1);
+	transition: transform 0.12s;
+}
+
+.disc {
+	width: 60px;
+	height: 60px;
+	color: var(--ink);
+}
+
+.round.small {
+	width: 48px;
+	height: 48px;
+	margin-top: 6px;
+	color: var(--ink);
+}
+
+.round:active:not(:disabled) .disc,
+.round.small:active:not(:disabled) {
+	transform: scale(0.9);
+}
+
+.round:disabled {
+	opacity: 0.4;
+}
+
+.label {
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.rewind {
+	--ink: #d98a00;
+	--tint: #fde8a6;
+}
+
+.pass {
+	--ink: #e5383b;
+	--tint: #fecaca;
+}
+
+.star {
+	--ink: #2f7de8;
+	--tint: #bfdbfe;
+}
+
+.heart {
+	--ink: #10a873;
+	--tint: #a7f3d0;
+}
+
+.boost {
+	--ink: #9a45e6;
+	--tint: #e9d5ff;
+}
+
+.done {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding: 20px;
+	overflow-y: auto;
+	border: 2px dashed #eccfcb;
+	border-radius: 24px;
+	text-align: center;
+}
+
+.done h2 {
+	font-size: 22px;
+}
+
+.done p {
+	color: var(--muted);
+	font-size: 15px;
+}
+
+nav {
+	display: grid;
+	flex: none;
+	grid-template-columns: repeat(4, 1fr);
+	padding-bottom: var(--safe-bottom);
+	border-top: 1px solid var(--line);
+	background: #fff;
+}
+
+nav button {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	min-height: 56px;
+	color: #64708a;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+nav button[aria-current="page"] {
+	color: var(--navy);
+	font-weight: 800;
+}
+
+nav button[aria-current="page"]::before {
+	content: "";
+	position: absolute;
+	top: -1px;
+	width: 48px;
+	height: 3px;
+	border-radius: 0 0 3px 3px;
+	background: var(--navy);
+}
+
+nav button:focus-visible {
+	outline-offset: -4px;
+}
+
+@media (max-height: 600px) {
+	header {
+		padding-top: calc(var(--safe-top) + 4px);
+		padding-bottom: 2px;
+	}
+
+	.demo {
+		top: calc(var(--safe-top) + 9px);
+	}
+
+	.paired {
+		padding-bottom: 6px;
+	}
+
+	.paired p {
+		padding-block: 2px;
+	}
+
+	.info {
+		padding: 7px 12px 8px;
+	}
+
+	.info h2 {
+		font-size: 17px;
+	}
+
+	.info .strip {
+		margin-top: 5px;
+		padding-block: 3px;
+	}
+
+	.price {
+		padding-block: 2px;
+		font-size: 18px;
+	}
+
+	.actions {
+		padding-top: 12px;
+		padding-bottom: 2px;
+	}
+
+	nav button {
+		min-height: 50px;
+	}
+
+	.stamp {
+		top: 24px;
+		font-size: 26px;
+	}
+}
+
+/* A phone on its side: the photo and the facts share the width, not the height. */
+@media (max-height: 500px) and (orientation: landscape) {
+	.paired {
+		display: none;
+	}
+
+	.card {
+		flex-direction: row;
+	}
+
+	.info {
+		flex: 0 0 55%;
+		align-self: center;
+	}
+}
+
+@media (max-width: 340px) {
+	.actions {
+		gap: 6px;
+	}
+}

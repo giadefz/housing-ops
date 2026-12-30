@@ -1,0 +1,403 @@
+/* The conversation covers the whole app: inside it there is no bar at the bottom. */
+.talk {
+	position: absolute;
+	inset: 0;
+	z-index: 5;
+	display: flex;
+	flex-direction: column;
+	background: #fff;
+}
+
+.talk-bar {
+	position: relative;
+	flex: none;
+	padding: calc(var(--safe-top) + 10px) 52px 8px;
+	border-bottom: 1px solid var(--line);
+	text-align: center;
+}
+
+.talk-bar h2 {
+	font-size: 17px;
+	line-height: 26px;
+}
+
+.talk-bar p,
+.last {
+	overflow: hidden;
+	color: var(--muted);
+	font-size: 13px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The header wraps: the home's name says which talk this is. */
+.talk-bar p {
+	white-space: normal;
+}
+
+.back {
+	position: absolute;
+	bottom: 4px;
+	left: 4px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+}
+
+.talk-home {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+}
+
+.talk-home .thumb {
+	width: 56px;
+	height: 56px;
+}
+
+.talk-home p {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	gap: 2px;
+}
+
+.talk-home span {
+	color: var(--muted);
+	font-size: 13px;
+	line-height: 1.35;
+}
+
+/* Both wrap rather than lose their end on a narrow phone. */
+.talk-home strong,
+.talk-home span {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+.talk-home b {
+	font-size: 14px;
+}
+
+.talk-home strong {
+	font-size: 14px;
+	line-height: 1.3;
+}
+
+.talk-about {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	margin: 0 12px 8px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--cream);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.talk-about button,
+.talk-about a {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 48px;
+	padding: 0 12px;
+	border-radius: 14px;
+}
+
+.talk-about button {
+	flex: 1;
+}
+
+.talk-about [aria-expanded="true"] svg {
+	rotate: 180deg;
+}
+
+.talk-about a {
+	color: var(--rose);
+	text-decoration: none;
+}
+
+.talk-about p {
+	flex-basis: 100%;
+	max-height: min(26dvh, 180px);
+	padding: 0 12px 10px;
+	overflow-y: auto;
+	font-weight: 400;
+	line-height: 1.5;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
+.log {
+	flex: 1;
+	min-height: 0;
+	padding: 4px 12px 10px;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+}
+
+.log:focus-visible {
+	outline-offset: -3px;
+}
+
+.news {
+	display: flex;
+	flex-direction: column;
+	margin-bottom: 12px;
+	padding: 8px;
+	border-radius: 14px;
+	background: #f6f3f2;
+	color: var(--muted);
+	font-size: 13px;
+	text-align: center;
+}
+
+.news strong {
+	color: var(--navy);
+	font-size: 14px;
+}
+
+.log ul {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	list-style: none;
+}
+
+.log li {
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+}
+
+.log li.mine {
+	flex-direction: row-reverse;
+}
+
+.log li.mine + li.theirs,
+.log li.theirs + li.mine {
+	margin-top: 8px;
+}
+
+.face {
+	flex: none;
+	width: 28px;
+	height: 28px;
+}
+
+.face .avatar {
+	display: block;
+}
+
+.log li p {
+	max-width: 76%;
+	padding: 8px 13px;
+	border-radius: 18px;
+	background: #eef0f3;
+	font-size: 15px;
+	line-height: 1.4;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.log li.mine p {
+	background: #047857;
+	color: #fff;
+}
+
+.composer,
+.gone {
+	flex: none;
+	padding: 8px 10px calc(var(--safe-bottom) + 8px);
+	border-top: 1px solid var(--line);
+}
+
+.talk.covered .composer {
+	padding-bottom: 8px;
+}
+
+.gone {
+	padding-inline: 24px;
+	background: var(--cream);
+	color: var(--muted);
+	font-size: 14px;
+	text-align: center;
+}
+
+.viewing {
+	display: flex;
+	align-items: center;
+	width: fit-content;
+	max-width: 100%;
+	min-height: 48px;
+	margin: 0 0 8px auto;
+	padding: 0 16px;
+	border: 1.5px solid #cbd5e1;
+	border-radius: 99px;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.viewing.sent {
+	border-color: #a7f3d0;
+	background: #ecfdf5;
+	color: #047857;
+}
+
+.counter {
+	margin-bottom: 4px;
+	color: var(--muted);
+	font-size: 13px;
+	text-align: right;
+}
+
+.counter.over {
+	color: var(--rose);
+	font-weight: 700;
+}
+
+.composer form {
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+}
+
+.composer textarea {
+	flex: 1;
+	min-width: 0;
+	/* Four lines, then it scrolls. */
+	max-height: 115px;
+	padding: 12px 16px;
+	border: 1.5px solid #cbd5e1;
+	border-radius: 24px;
+	/* Under 16 px iPhone zooms the page on focus. */
+	font: inherit;
+	font-size: 16px;
+	line-height: 22px;
+	color: inherit;
+	resize: none;
+}
+
+.composer textarea:focus-visible {
+	outline-width: 2px;
+	outline-offset: -1px;
+}
+
+.send {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+	background: var(--coral-deep);
+	color: #fff;
+}
+
+.send:disabled {
+	background: #e8ebf0;
+	color: #64708a;
+}
+
+/* With the keyboard up only the talk stays. */
+.talk.short .talk-home,
+.talk.short .talk-about,
+.talk.short .composer:has(textarea:not(:placeholder-shown)) .viewing,
+.talk.short .talk-bar p {
+	display: none;
+}
+
+/* A keyboard on a sideways phone leaves little: a lower bar and a lower field. */
+.talk.short .composer textarea {
+	max-height: 70px;
+}
+
+.talk.short .talk-bar {
+	padding-block: calc(var(--safe-top) + 11px) 11px;
+}
+
+.talk.short .back {
+	bottom: 0;
+}
+
+.unread {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	min-width: 24px;
+	height: 24px;
+	padding: 0 7px;
+	border-radius: 12px;
+	background: var(--coral-deep);
+	font-size: 13px;
+	font-weight: 800;
+}
+
+.rows .unread {
+	color: #fff;
+}
+
+.closed h3 {
+	margin: 20px 0 10px;
+	color: var(--muted);
+	font-size: 15px;
+}
+
+.closed .thumb {
+	filter: grayscale(1);
+}
+
+nav .dot {
+	position: absolute;
+	top: 6px;
+	left: calc(50% + 8px);
+	width: 11px;
+	height: 11px;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	background: var(--coral);
+}
+
+/* A sideways phone has width to spare, not height: the home goes beside the talk. */
+@media (max-height: 500px) and (orientation: landscape) {
+	.talk:not(.short) {
+		display: grid;
+		grid-template: auto auto 1fr auto / 2fr 3fr;
+	}
+
+	.talk-bar {
+		grid-column: 1 / -1;
+	}
+
+	.talk-about {
+		grid-area: 3 / 1 / 5;
+		align-self: start;
+		max-height: calc(100% - 8px);
+		overflow-y: auto;
+	}
+
+	.log {
+		grid-area: 2 / 2 / 4;
+	}
+
+	.composer,
+	.gone {
+		grid-area: 4 / 2;
+	}
+
+	.composer textarea {
+		max-height: 70px;
+	}
+}
