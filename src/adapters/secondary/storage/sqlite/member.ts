@@ -17,10 +17,7 @@ CREATE TABLE members (
 };
 
 /** Inserts a member, or updates its name and role. */
-export async function saveMember(
-	database: Database.Database,
-	member: Member,
-): Promise<void> {
+export function writeMember(database: Database.Database, member: Member): void {
 	const record = toMemberRecord(member);
 	database
 		.prepare(
@@ -29,6 +26,14 @@ export async function saveMember(
 			ON CONFLICT(id) DO UPDATE SET name = excluded.name, role = excluded.role`,
 		)
 		.run(record.id, record.name, record.role, record.created_at);
+}
+
+/** Inserts a member, or updates its name and role. */
+export async function saveMember(
+	database: Database.Database,
+	member: Member,
+): Promise<void> {
+	writeMember(database, member);
 }
 
 /** Finds a member by id. Null when unknown. */

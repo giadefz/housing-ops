@@ -23,6 +23,10 @@ row DTO/mapping, and the queries together. `migrate.ts` collects the
   `payload` (raw snapshot).
 - `members` — `(id, name, role: admin|member, created_at)`. The built-in admin
   is `local`.
+- `invites` — `(email PRIMARY KEY, role, created_at)`. Pending allowlist rows.
+- `member_identities` — `(subject PRIMARY KEY, member_id UNIQUE → members,
+  email)`. Binds an external identity subject to a member; an invite is
+  consumed atomically on first login.
 - `decisions` — `(member_id, offer_id)` primary; `market_status` (nullable),
   `user_status`. One member's durable judgment on one offer.
 - `pool` — `(offer_id PRIMARY KEY, entered_at)`, index

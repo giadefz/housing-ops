@@ -1,4 +1,4 @@
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { MEMBER_ROLES, type MemberRole } from "../../../core/domain/member.js";
 
 /** The authenticated caller of one HTTP request. */
@@ -11,6 +11,15 @@ export interface Actor {
 export interface Authenticator {
 	/** Resolves the caller, or null when the request carries no valid identity. */
 	authenticate(request: IncomingMessage): Promise<Actor | null>;
+}
+
+/** Handles browser login/logout routes; returns true when the request was consumed. */
+export interface AuthFlow {
+	handle(
+		request: IncomingMessage,
+		response: ServerResponse,
+		url: URL,
+	): Promise<boolean>;
 }
 
 const MEMBER_HEADER = "x-housing-ops-member";

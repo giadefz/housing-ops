@@ -9,6 +9,11 @@ const commands = [
 	{ name: "config get", status: "implemented" },
 	{ name: "config set <file>", status: "implemented" },
 	{ name: "config import [--name <name>]", status: "implemented" },
+	{ name: "member list", status: "implemented" },
+	{
+		name: "member invite <email> [--role admin|member]",
+		status: "implemented",
+	},
 	{ name: "queue", status: "implemented" },
 	{ name: "feed status", status: "implemented" },
 	{ name: "feed fill", status: "implemented" },

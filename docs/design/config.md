@@ -19,15 +19,25 @@ market: rent # rent | buy
 interfaces:
   - cli # cli | http | mcp
 # auth:                      # only for networked interfaces
-#   issuer: https://…
+#   issuer: https://…        # OIDC issuer (Keycloak realm URL)
 #   clientId: housing-ops
-#   audience: housing-ops
+#   audience: housing-ops    # API token audience; defaults to clientId
 ```
 
 `country` and `market` are the instance's hard limits; every member profile
 must agree. `interfaces` must be non-empty. The CLI starts only when `cli` is
 listed; a missing `instance.yml` still starts it so `init` can create the file.
-Secrets are read from the environment, never from this file.
+Secrets are read from the environment, never from this file:
+`HOUSING_OPS_CLIENT_SECRET` for the Keycloak client,
+`HOUSING_OPS_PUBLIC_URL` for the browser redirect base (default
+`http://$HOUSING_OPS_HTTP_HOST:$HOUSING_OPS_HTTP_PORT`), and
+`HOUSING_OPS_DATABASE_URL` to select Postgres. When `auth.issuer` and
+`auth.clientId` are set, the HTTP adapter validates bearer tokens and runs the
+BFF login flow (`<publicUrl>/auth/callback` must be a registered redirect URI
+in Keycloak). Members sign in by invite: an admin creates a pending
+`email → role` invite (`member invite` on the local CLI, or `POST
+/admin/invites` over the admin API); the first verified login consumes it and
+binds the Keycloak subject to the member.
 
 ## Bootstrap
 

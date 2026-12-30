@@ -1,6 +1,7 @@
 import type { ApplicationPort } from "../core/ports/application.port.js";
 import { bootApplication } from "./boot.js";
 import { adminModule } from "./modules/admin.js";
+import { authModule, membersModule } from "./modules/members.js";
 import { catalogModule } from "./modules/catalog.js";
 import { configModule } from "./modules/config.js";
 import { judgmentsModule } from "./modules/judgments.js";
@@ -20,6 +21,8 @@ export async function composeApplication(
 	const wiring = await createWiring(root, dependencies, boot);
 	return {
 		...adminModule(boot),
+		...membersModule(wiring),
+		...authModule(wiring),
 		...configModule(wiring),
 		...offersModule(wiring),
 		...judgmentsModule(wiring),

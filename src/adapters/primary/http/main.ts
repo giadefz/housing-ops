@@ -1,34 +1,64 @@
 #!/usr/bin/env node
 import { pathToFileURL } from "node:url";
 import { errorMessage } from "../../../core/errors/message.js";
+import type { ApplicationPort } from "../../../core/ports/application.port.js";
+import type { Instance } from "../../../core/schemas/instance.js";
 import { createApplication } from "../../../bundled.js";
+import { readInstance } from "../../secondary/instance.js";
 import { resolveRoot } from "../../secondary/workspace.js";
 import { devHeaderAuthenticator } from "./auth.js";
-import { createHttpServer } from "./server.js";
+import { createKeycloakAuth } from "./keycloak/auth.js";
+import { createHttpServer, type HttpServerOptions } from "./server.js";
 
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 3000;
 
 async function main(): Promise<void> {
-	if (process.env["HOUSING_OPS_DEV_AUTH"] !== "1") {
-		process.stderr.write(
-			"housing-ops http: auth is not configured — set HOUSING_OPS_DEV_AUTH=1 for local development\n",
-		);
-		process.exit(1);
-	}
 	const root = resolveRoot();
 	const app = await createApplication(root, "http");
 	const host = process.env["HOUSING_OPS_HTTP_HOST"] ?? DEFAULT_HOST;
 	const port = readPort(process.env["HOUSING_OPS_HTTP_PORT"]);
-	const server = createHttpServer(app, {
-		auth: devHeaderAuthenticator,
-		log: (message) => process.stderr.write(`housing-ops: ${message}\n`),
+	const publicUrl =
+		process.env["HOUSING_OPS_PUBLIC_URL"] ?? `http://${host}:${port}`;
+	const serverOptions = authOptions({
+		app,
+		instance: readInstance(root),
+		publicUrl,
 	});
+	const server = createHttpServer(app, serverOptions);
 	server.listen(port, host, () => {
 		process.stderr.write(
 			`housing-ops http: listening on http://${host}:${port}\n`,
 		);
 	});
+}
+
+/** Keycloak when instance.yml has auth, otherwise an explicit local dev identity. */
+function authOptions(input: {
+	app: ApplicationPort;
+	instance: Instance | null;
+	publicUrl: string;
+}): HttpServerOptions {
+	const log = (message: string) =>
+		process.stderr.write(`housing-ops: ${message}\n`);
+	const auth = input.instance?.auth;
+	if (auth?.issuer !== undefined && auth.clientId !== undefined) {
+		const keycloak = createKeycloakAuth({
+			issuer: auth.issuer,
+			clientId: auth.clientId,
+			audience: auth.audience,
+			clientSecret: process.env["HOUSING_OPS_CLIENT_SECRET"],
+			publicUrl: input.publicUrl,
+			app: input.app,
+			log,
+		});
+		return { auth: keycloak, authFlow: keycloak, log };
+	}
+	if (process.env["HOUSING_OPS_DEV_AUTH"] === "1")
+		return { auth: devHeaderAuthenticator, log };
+	throw new Error(
+		"auth is not configured — set instance.yml auth (issuer, clientId), or HOUSING_OPS_DEV_AUTH=1 for local development",
+	);
 }
 
 function readPort(value: string | undefined): number {

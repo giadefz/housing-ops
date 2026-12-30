@@ -11,12 +11,14 @@ import type { Config } from "../schemas/config.js";
 import type { InitInput } from "../schemas/init.js";
 import type {
 	InteractionInput,
+	InviteInput,
 	ProfileGetInput,
 	ProfileSetInput,
 	PublishInput,
 	QueueInput,
 	VerdictInput,
 } from "../schemas/requests.js";
+import type { Identity, Invite, Member } from "../domain/member.js";
 import type { FeatureCount, OfferSummary } from "./store.port.js";
 
 /** Core and api versions, for compatibility checks between core and interfaces. */
@@ -250,6 +252,23 @@ export interface AdminPort {
 	validateWorkspace(): ValidationReport;
 }
 
+/** Members and pending invites, for the admin surface. */
+export interface MembersPort {
+	listMembers(): Promise<MemberDirectory>;
+	inviteMember(input: InviteInput): Promise<Invite>;
+}
+
+/** Resolves a verified external identity to a member, binding invites on first login. */
+export interface AuthPort {
+	resolveIdentity(identity: Identity): Promise<Member | null>;
+}
+
+/** Bound members plus pending invitations. */
+export interface MemberDirectory {
+	members: Member[];
+	invites: Invite[];
+}
+
 /** Bootstrap and config: init, import, the shared config, and member profiles. */
 export interface ConfigPort {
 	init(request: InitCommand): Promise<InitResult>;
@@ -294,6 +313,8 @@ export interface ScanPort {
 export interface ApplicationPort
 	extends
 		AdminPort,
+		MembersPort,
+		AuthPort,
 		ConfigPort,
 		OffersPort,
 		JudgmentsPort,

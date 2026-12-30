@@ -37,6 +37,7 @@ import {
 	findFeedCursor,
 	saveFeedCursor,
 } from "./feed-cursor.js";
+import { listInvites, resolveMemberIdentity, saveInvite } from "./identity.js";
 import { listInteractions, recordInteraction } from "./interaction.js";
 import { listMembers } from "./member.js";
 import { readMemberProfile, writeMemberProfile } from "./member-profile.js";
@@ -88,6 +89,10 @@ export function createSqliteStore(database: Database.Database): OfferStorePort {
 		writeMemberProfile: (memberId, profile) =>
 			writeMemberProfile(database, memberId, profile),
 		listMembers: async () => listMembers(database),
+		resolveMemberIdentity: (identity, createdAt) =>
+			resolveMemberIdentity(database, identity, createdAt),
+		saveInvite: (invite) => saveInvite(database, invite),
+		listInvites: () => listInvites(database),
 		addToPool: (offerId, enteredAt) =>
 			addToPool(database, offerId, enteredAt),
 		addToFeed: (entry) => addToFeed(database, entry),

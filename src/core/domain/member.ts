@@ -12,8 +12,29 @@ export interface Member {
 	createdAt: string;
 }
 
+/** One pending invitation: an email and the role it grants on first login. */
+export interface Invite {
+	email: string;
+	role: MemberRole;
+	createdAt: string;
+}
+
+/** A verified external identity: the subject plus optional profile facts from the identity provider. */
+export interface Identity {
+	subject: string;
+	email?: string;
+	name?: string;
+}
+
 /** The built-in member the local CLI acts as. */
 export const DEFAULT_MEMBER_ID = "local";
+
+/** Normalizes an email for invites and identity matching. Null when blank. */
+export function normalizeEmail(email: string | undefined): string | null {
+	if (email === undefined) return null;
+	const normalized = email.trim().toLowerCase();
+	return normalized.length === 0 ? null : normalized;
+}
 
 /** Builds the built-in member record. */
 export function defaultMember(createdAt: string): Member {

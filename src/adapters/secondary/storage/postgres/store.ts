@@ -36,6 +36,7 @@ import {
 	findFeedCursor,
 	saveFeedCursor,
 } from "./feed-cursor.js";
+import { listInvites, resolveMemberIdentity, saveInvite } from "./identity.js";
 import { listInteractions, recordInteraction } from "./interaction.js";
 import { recordMarketOutcome } from "./market-event.js";
 import { listMembers } from "./member.js";
@@ -73,6 +74,10 @@ export function createPostgresStore(client: Client): OfferStorePort {
 		writeMemberProfile: (memberId, profile) =>
 			writeMemberProfile(client, memberId, profile),
 		listMembers: () => listMembers(client),
+		resolveMemberIdentity: (identity, createdAt) =>
+			resolveMemberIdentity(client, identity, createdAt),
+		saveInvite: (invite) => saveInvite(client, invite),
+		listInvites: () => listInvites(client),
 		addToPool: (offerId, enteredAt) =>
 			addToPool(client, offerId, enteredAt),
 		addToFeed: (entry) => addToFeed(client, entry),

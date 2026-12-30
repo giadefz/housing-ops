@@ -4,7 +4,7 @@ import { errorMessage } from "../../../core/errors/message.js";
 import type { ApplicationPort } from "../../../core/ports/application.port.js";
 import { fail } from "../shared/result.js";
 import type { Result } from "../shared/result.js";
-import type { Actor, Authenticator } from "./auth.js";
+import type { Actor, Authenticator, AuthFlow } from "./auth.js";
 import {
 	matchRoute,
 	type HttpMethod,
@@ -24,6 +24,7 @@ import { httpRoutes } from "./routes/index.js";
 /** What the HTTP server needs besides the application surface. */
 export interface HttpServerOptions {
 	auth: Authenticator;
+	authFlow?: AuthFlow;
 	routes?: Route[];
 	log?: (message: string) => void;
 }
@@ -32,6 +33,7 @@ export interface HttpServerOptions {
 interface HttpRuntime {
 	app: ApplicationPort;
 	auth: Authenticator;
+	authFlow?: AuthFlow;
 	routes: Route[];
 }
 
@@ -93,6 +95,9 @@ export function createHttpHandler(
 	const runtime: HttpRuntime = {
 		app,
 		auth: options.auth,
+		...(options.authFlow === undefined
+			? {}
+			: { authFlow: options.authFlow }),
 		routes: options.routes ?? httpRoutes,
 	};
 	const log = options.log ?? (() => {});
@@ -112,6 +117,11 @@ async function handleRequest(
 	response: ServerResponse,
 ): Promise<void> {
 	const target = requestTarget(request);
+	if (
+		runtime.authFlow !== undefined &&
+		(await runtime.authFlow.handle(request, response, target.url))
+	)
+		return;
 	const match = matchRoute(
 		runtime.routes,
 		target.method,

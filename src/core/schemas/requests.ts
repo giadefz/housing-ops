@@ -4,6 +4,7 @@ import {
 	ANALYSIS_VERDICTS,
 	INTERACTION_ACTIONS,
 } from "../domain/analysis.js";
+import { MEMBER_ROLES } from "../domain/member.js";
 import { QUEUE_VIEWS } from "../domain/queue.js";
 
 /** A verdict set request: a tier, a verdict, and its evidence. */
@@ -56,6 +57,15 @@ export const ProfileSetSchema = z.object({
 
 /** The parsed profile set request. */
 export type ProfileSetInput = z.infer<typeof ProfileSetSchema>;
+
+/** An invite request: the email to allow and the role it grants on first login. */
+export const InviteInputSchema = z.object({
+	email: z.string().trim().email(),
+	role: z.enum(MEMBER_ROLES).default("member"),
+});
+
+/** The parsed invite request. */
+export type InviteInput = z.infer<typeof InviteInputSchema>;
 
 /** The events `publish now` can re-deliver (the state milestones). */
 export const PUBLISH_EVENTS = [

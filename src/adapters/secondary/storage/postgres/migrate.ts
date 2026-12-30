@@ -6,6 +6,7 @@ import { decisionTable } from "./decision.js";
 import { dwellingTable } from "./dwelling.js";
 import { feedCursorTable } from "./feed-cursor.js";
 import { feedTable } from "./feed.js";
+import { inviteTable, memberIdentityTable } from "./identity.js";
 import { interactionTable } from "./interaction.js";
 import { marketEventTable } from "./market-event.js";
 import { memberProfileTable } from "./member-profile.js";
@@ -35,6 +36,8 @@ const ENTITY_TABLES: TableDefinition[] = [
 	offerTable,
 	offerVersionTable,
 	memberTable,
+	inviteTable,
+	memberIdentityTable,
 	decisionTable,
 	poolTable,
 	feedTable,

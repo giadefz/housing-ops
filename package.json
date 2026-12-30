@@ -1,7 +1,7 @@
 {
   "name": "housing-ops",
   "version": "0.1.0",
-  "description": "Your own housing-search engine \u2014 deterministic backend for rent/buy search",
+  "description": "Your own housing-search engine — deterministic backend for rent/buy search",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",
+    "jose": "^6.3.1",
     "js-yaml": "^4.1.0",
     "pg": "^8.23.1",
     "zod": "^4.0.0"

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ConfigSchema } from "../../../../core/schemas/config.js";
+import { InviteInputSchema } from "../../../../core/schemas/requests.js";
 import { ok } from "../../shared/result.js";
 import type { Route } from "../router.js";
 import { parseInput, requireActor } from "./parse.js";
@@ -40,6 +41,22 @@ export const adminRoutes: Route[] = [
 					providerId: parsed.value.providerId,
 				}),
 			);
+		},
+	},
+	{
+		method: "GET",
+		path: "/admin/members",
+		access: "admin",
+		handle: async (context) => ok(await context.app.listMembers()),
+	},
+	{
+		method: "POST",
+		path: "/admin/invites",
+		access: "admin",
+		handle: async (context) => {
+			const parsed = parseInput(InviteInputSchema, context.body);
+			if (!parsed.ok) return parsed.result;
+			return ok(await context.app.inviteMember(parsed.value));
 		},
 	},
 	{

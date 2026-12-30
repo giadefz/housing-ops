@@ -7,7 +7,7 @@ import type {
 } from "../domain/decision.js";
 import type { Dwelling } from "../domain/dwelling.js";
 import type { FeedCursor, FeedEntry } from "../domain/feed.js";
-import type { Member } from "../domain/member.js";
+import type { Identity, Invite, Member } from "../domain/member.js";
 import type { Offer, OfferFacts } from "../domain/offer.js";
 import type { QueueView } from "../domain/queue.js";
 import type { Verdict } from "../domain/verdict.js";
@@ -171,6 +171,12 @@ export interface OfferStorePort {
 	readMemberProfile(memberId: string): Promise<Profile | null>;
 	writeMemberProfile(memberId: string, profile: Profile): Promise<void>;
 	listMembers(): Promise<Member[]>;
+	resolveMemberIdentity(
+		identity: Identity,
+		createdAt: string,
+	): Promise<Member | null>;
+	saveInvite(invite: Invite): Promise<void>;
+	listInvites(): Promise<Invite[]>;
 	addToPool(offerId: string, enteredAt: string): Promise<string>;
 	addToFeed(entry: FeedEntry): Promise<void>;
 	addFeedEntries(entries: FeedEntry[]): Promise<void>;

@@ -5,6 +5,7 @@ import {
 } from "../../../core/errors/config.js";
 import { InvalidDwellingError } from "../../../core/errors/dwelling.js";
 import { InvalidListingError } from "../../../core/errors/listing.js";
+import { InvalidInviteError } from "../../../core/errors/member.js";
 import { FilterNotFoundError } from "../../../core/errors/filter.js";
 import { errorMessage } from "../../../core/errors/message.js";
 import {
@@ -55,6 +56,7 @@ const failureSpecs = new Map<AppErrorClass, FailureSpec>([
 	],
 	[InvalidDwellingError, { code: "INVALID_DWELLING" }],
 	[InvalidListingError, { code: "INVALID_LISTING" }],
+	[InvalidInviteError, { code: "INVALID_INVITE" }],
 	[
 		FilterNotFoundError,
 		{ code: "FILTER_NOT_FOUND", hint: "run housing-ops filter list" },

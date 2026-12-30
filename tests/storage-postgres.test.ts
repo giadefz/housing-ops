@@ -282,6 +282,35 @@ describePostgres("postgres store", () => {
 		expect((await store.findOffer("offer-1"))?.versions).toHaveLength(2);
 	});
 
+	it("binds an invited email to a subject and consumes the invite", async () => {
+		await store.saveInvite({
+			email: "bob@example.com",
+			role: "member",
+			createdAt: "2026-10-04T00:00:00.000Z",
+		});
+		expect(await store.listInvites()).toHaveLength(1);
+		const member = await store.resolveMemberIdentity(
+			{ subject: "sub-bob", email: " Bob@Example.com ", name: "Bob" },
+			"2026-10-05T00:00:00.000Z",
+		);
+		expect(member).toMatchObject({ name: "Bob", role: "member" });
+		expect(await store.listInvites()).toEqual([]);
+		const again = await store.resolveMemberIdentity(
+			{ subject: "sub-bob" },
+			"2026-10-06T00:00:00.000Z",
+		);
+		expect(again?.id).toBe(member?.id);
+		expect(
+			await store.resolveMemberIdentity(
+				{ subject: "sub-unknown", email: "nobody@example.com" },
+				"2026-10-05T00:00:00.000Z",
+			),
+		).toBeNull();
+		expect((await store.listMembers()).map((m) => m.id)).toContain(
+			member?.id,
+		);
+	});
+
 	it("saves a scan batch transactionally and returns pool entry times", async () => {
 		const dwelling = dwellingFixture();
 		const offer = offerFixture();

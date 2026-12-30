@@ -8,6 +8,7 @@ import { decisionTable } from "./decision.js";
 import { dwellingTable } from "./dwelling.js";
 import { feedTable } from "./feed.js";
 import { feedCursorTable } from "./feed-cursor.js";
+import { inviteTable, memberIdentityTable } from "./identity.js";
 import { interactionTable } from "./interaction.js";
 import { marketEventTable } from "./market-event.js";
 import { memberTable } from "./member.js";
@@ -37,6 +38,8 @@ const ENTITY_TABLES: TableDefinition[] = [
 	offerTable,
 	offerVersionTable,
 	memberTable,
+	inviteTable,
+	memberIdentityTable,
 	decisionTable,
 	poolTable,
 	feedTable,
@@ -55,6 +58,8 @@ const ENTITY_TABLES: TableDefinition[] = [
 /** Tables added after the original schema, in dependency order. */
 const NEW_MODEL_TABLES: TableDefinition[] = [
 	memberTable,
+	inviteTable,
+	memberIdentityTable,
 	decisionTable,
 	poolTable,
 	feedTable,

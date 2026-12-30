@@ -38,10 +38,25 @@ code (`VALIDATION` 400, `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `*_NOT_FOUND`
 
 Authentication is one seam (`Authenticator.authenticate(request) → Actor |
 null`, `Actor = { memberId, role }`). Member routes act only on the
-authenticated `memberId`; admin routes require `role: "admin"`. Until Keycloak
-lands (M2c), the bundled server uses a development header identity
-(`x-housing-ops-member`, `x-housing-ops-role`) and refuses to start unless
-`HOUSING_OPS_DEV_AUTH=1` is set.
+authenticated `memberId`; admin routes require `role: "admin"`. When
+`instance.yml` sets `auth.issuer` and `auth.clientId`, the server uses Keycloak:
+
+- **API tokens** — `Authorization: Bearer <jwt>` is verified against the
+  issuer's discovery/JWKS (`iss`, `aud` = `auth.audience` or `auth.clientId`,
+  `exp`, signature).
+- **BFF sessions** — `GET /auth/login` starts an authorization-code + PKCE
+  login (redirects to the issuer); `GET /auth/callback` exchanges the code,
+  verifies the ID token, binds the identity, sets an `HttpOnly; SameSite=Lax`
+  session cookie, and redirects to `returnTo` (same-origin path, default `/`);
+  `POST /auth/logout` clears the session. Sessions live in process memory
+  (`HOUSING_OPS_PUBLIC_URL` sets the redirect base; `HOUSING_OPS_CLIENT_SECRET`
+  is the confidential-client secret).
+- **Invites** — a first login by a verified email consumes a pending invite
+  (`email → role`), creates the member, and binds the Keycloak `sub` to it.
+  Later logins resolve by `sub`; role comes from the bound member row.
+- Without Keycloak auth, the server uses the development header identity
+  (`x-housing-ops-member`, `x-housing-ops-role`) only when
+  `HOUSING_OPS_DEV_AUTH=1`; otherwise it refuses to start.
 
 | Method & path | Access | Use case |
 |---|---|---|
@@ -58,6 +73,8 @@ lands (M2c), the bundled server uses a development header identity
 | `POST /me/offers/:id/interactions` | member | `interact` |
 | `GET /me/digest` | member | `profile digest` |
 | `POST /me/publish-now` | member | `publish now` |
+| `GET /admin/members` | admin | `member list` — `{ members, invites }` |
+| `POST /admin/invites` | admin | `member invite` (`{ email, role? }`) |
 | `GET /admin/config` | admin | `config get` |
 | `PUT /admin/config` | admin | `config set` |
 | `POST /admin/scan` | admin | `scan` (`{ providerId? }`) |
@@ -77,6 +94,8 @@ root (D72). Request bodies are JSON; malformed or schema-invalid bodies return
 | `config get` | — | the shared config document |
 | `config set <file>` | config JSON on stdin or `--file` | the stored config document |
 | `config import [--name name] [--force]` | legacy `config/*.yml` in the workspace | `{ instance, database }` |
+| `member list` | — | `{ members, invites }` |
+| `member invite <email> [--role admin\|member]` | email + role (default `member`) | the pending invite `{ email, role, createdAt }` |
 | `validate` | — | `{ findings: [{ name, ok, detail? }] }` — instance, config, profiles, approvals, database, api |
 | `version` | — | `{ core, api }` |
 | `scan [--provider id]` | flags | `{ fetched, stored, deadLettered }` — fills the pool, then every member's feed |

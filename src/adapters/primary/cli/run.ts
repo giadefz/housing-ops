@@ -13,6 +13,7 @@ import { publishCommands } from "./commands/publish.js";
 import { queueCommands } from "./commands/queue.js";
 import { scanCommands } from "./commands/scan.js";
 import { initCommands } from "./commands/init.js";
+import { memberCommands } from "./commands/member.js";
 import { configCommands } from "./commands/config.js";
 import { systemCommands } from "./commands/system.js";
 import { verdictCommands } from "./commands/verdict.js";
@@ -21,6 +22,7 @@ import type { CommandHandler } from "./commands/types.js";
 const commandHandlers: Record<string, CommandHandler> = {
 	...systemCommands,
 	...initCommands,
+	...memberCommands,
 	...configCommands,
 	...offerCommands,
 	...providerCommands,

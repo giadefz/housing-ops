@@ -19,7 +19,7 @@ export const memberTable: TableDefinition = {
 };
 
 /** Inserts a member, or updates its name and role. */
-export async function saveMember(
+export async function writeMember(
 	client: Client,
 	member: Member,
 ): Promise<void> {
@@ -30,6 +30,14 @@ export async function saveMember(
 		ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role`,
 		[record.id, record.name, record.role, record.created_at],
 	);
+}
+
+/** Inserts a member, or updates its name and role. */
+export async function saveMember(
+	client: Client,
+	member: Member,
+): Promise<void> {
+	return writeMember(client, member);
 }
 
 /** Finds a member by id. Null when unknown. */
