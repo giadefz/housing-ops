@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import {
 	chipsOf,
 	marketLabel,
@@ -18,15 +18,25 @@ interface Props {
 	role: CardRole;
 	/** The vote a leaving card is flying away with, or the one an undone card comes back from. */
 	action?: Action;
-	onDetails: () => void;
+	/** The photo on show. */
+	at: number;
+	onAt: (at: number) => void;
+	onOpen: () => void;
 	onGone?: () => void;
 }
 
-export function HomeCard({ card, role, action, onDetails, onGone }: Props) {
+export function HomeCard({
+	card,
+	role,
+	action,
+	at,
+	onAt,
+	onOpen,
+	onGone,
+}: Props) {
 	const { home } = card;
-	const [shown, setShown] = useState(0);
 	const element = useRef<HTMLElement>(null);
-	const photo = home.photos[shown] ?? home.photos[0]!;
+	const photo = home.photos[at] ?? home.photos[0]!;
 	const count = home.photos.length;
 	const title = titleOf(home);
 
@@ -36,7 +46,7 @@ export function HomeCard({ card, role, action, onDetails, onGone }: Props) {
 	}, [role]);
 
 	const step = (by: number) =>
-		setShown((i) => Math.min(count - 1, Math.max(0, i + by)));
+		onAt(Math.min(count - 1, Math.max(0, at + by)));
 
 	const classes = ["card", role];
 	if (role === "leaving" && action) classes.push(`leave-${action}`);
@@ -62,30 +72,30 @@ export function HomeCard({ card, role, action, onDetails, onGone }: Props) {
 				type="button"
 				class="open"
 				aria-label={`Details of ${title}`}
-				onClick={onDetails}
+				onClick={onOpen}
 			/>
 			{count > 1 && (
 				<>
 					<div class="ticks" aria-hidden="true">
 						{home.photos.map((_, i) => (
-							<span key={i} class={i === shown ? "on" : ""} />
+							<span key={i} class={i === at ? "on" : ""} />
 						))}
 					</div>
 					<button
 						type="button"
 						class="half left"
-						aria-label={`Previous photo, showing ${shown + 1} of ${count}`}
+						aria-label={`Previous photo, showing ${at + 1} of ${count}`}
 						onClick={() => step(-1)}
 					>
-						{shown > 0 && <ChevronIcon back />}
+						{at > 0 && <ChevronIcon back />}
 					</button>
 					<button
 						type="button"
 						class="half right"
-						aria-label={`Next photo, showing ${shown + 1} of ${count}`}
+						aria-label={`Next photo, showing ${at + 1} of ${count}`}
 						onClick={() => step(1)}
 					>
-						{shown < count - 1 && <ChevronIcon />}
+						{at < count - 1 && <ChevronIcon />}
 					</button>
 				</>
 			)}

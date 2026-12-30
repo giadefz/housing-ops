@@ -6,6 +6,7 @@ import "./styles/explore.css";
 import "./styles/overlays.css";
 import "./styles/match.css";
 import "./styles/pages.css";
+import "./styles/wide.css";
 
 const source = new ApiSource();
 

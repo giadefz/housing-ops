@@ -18,10 +18,11 @@ import { ProfileSetup } from "./screens/ProfileSetup";
 import { ProfileMissingError, type HomeSource } from "./source/HomeSource";
 import type { Action } from "./ui/HomeCard";
 import { Logo } from "./ui/Logo";
+import { PhotoViewer } from "./ui/PhotoViewer";
 import { useBackLayers } from "./ui/useBackLayers";
 import { useKeptFocus } from "./ui/useKeptFocus";
 import { useMatches } from "./ui/useMatches";
-import { useReducedMotion } from "./ui/useReducedMotion";
+import { useReducedMotion, useWide } from "./ui/useMedia";
 
 /** A second press this soon is a double tap, not a second vote. */
 const PRESS_GAP = 350;
@@ -40,7 +41,9 @@ export function App({ source }: { source: HomeSource }) {
 	const [digest, setDigest] = useState<Digest>();
 	const [tab, setTab] = useState<Tab>("explore");
 	const [sheet, setSheet] = useState<DeckCard | null>(null);
-	/** A photo of the open home takes the whole screen. */
+	/** The last photo turned to, and of which home: every other home shows its first one. */
+	const [photo, setPhoto] = useState({ id: "", at: 0 });
+	/** That photo takes the whole screen. */
 	const [zoomed, setZoomed] = useState(false);
 	const [leaving, setLeaving] = useState<Leaving[]>([]);
 	const [dragging, setDragging] = useState(false);
@@ -56,6 +59,7 @@ export function App({ source }: { source: HomeSource }) {
 	const [error, setError] = useState<string>();
 	const [needsProfile, setNeedsProfile] = useState(false);
 	const reducedMotion = useReducedMotion();
+	const wide = useWide();
 	useKeptFocus();
 
 	const shown = useRef<Deck>(undefined);
@@ -216,7 +220,7 @@ export function App({ source }: { source: HomeSource }) {
 		async (card: DeckCard) => {
 			await source.requestViewing(card);
 			play("save");
-			setSheet({ ...card, viewingRequested: true });
+			setSheet((open) => open && { ...card, viewingRequested: true });
 			setNotice(`Viewing requested: ${titleOf(card.home)}.`);
 			void refresh();
 		},
@@ -238,12 +242,12 @@ export function App({ source }: { source: HomeSource }) {
 	}, []);
 
 	// The match screen waits until no finger is on a card.
-	const fresh = dragging ? undefined : news[0];
+	const fresh = dragging || zoomed ? undefined : news[0];
 	const match = matches.find(({ card }) => card.home.id === sheet?.home.id);
 	// Bottom to top: the phone's "back" closes from the top.
 	const layers = [
 		sheet && closeSheet,
-		sheet && zoomed && (() => setZoomed(false)),
+		zoomed && (() => setZoomed(false)),
 		fresh && celebrate,
 	].filter((close) => !!close);
 	useBackLayers(layers.length, (keep) =>
@@ -303,6 +307,9 @@ export function App({ source }: { source: HomeSource }) {
 		);
 
 	const modal = layers.length > 0;
+	const photoAt = (id: string) => (photo.id === id ? photo.at : 0);
+	const showPhoto = (id: string, at: number) => setPhoto({ id, at });
+	const looked = (sheet ?? deck.cards[0])?.home;
 
 	return (
 		<div class="app">
@@ -320,7 +327,13 @@ export function App({ source }: { source: HomeSource }) {
 							guarded(at, () => void vote(action))
 						}
 						onUndo={(at) => guarded(at, () => void undo())}
-						onDetails={setSheet}
+						photoAt={photoAt}
+						onPhoto={showPhoto}
+						onOpen={(card) =>
+							wide ? setZoomed(true) : setSheet(card)
+						}
+						wide={wide}
+						onRequestViewing={requestViewing}
 						onGone={gone}
 						onDragging={setDragging}
 						onRefresh={() => void refresh()}
@@ -340,8 +353,10 @@ export function App({ source }: { source: HomeSource }) {
 				<DetailsSheet
 					card={match?.card ?? sheet}
 					match={match}
-					zoomed={zoomed}
-					onZoom={setZoomed}
+					at={photoAt(sheet.home.id)}
+					onAt={(at) => showPhoto(sheet.home.id, at)}
+					covered={zoomed}
+					onZoom={() => setZoomed(true)}
 					onClose={closeSheet}
 					onRequestViewing={() => requestViewing(sheet)}
 					onEnd={() => {
@@ -352,6 +367,14 @@ export function App({ source }: { source: HomeSource }) {
 								warn("That was not saved. Please try again."),
 							);
 					}}
+				/>
+			)}
+			{zoomed && looked && (
+				<PhotoViewer
+					photos={looked.photos}
+					at={photoAt(looked.id)}
+					onAt={(at) => showPhoto(looked.id, at)}
+					onClose={() => setZoomed(false)}
 				/>
 			)}
 			{fresh && (

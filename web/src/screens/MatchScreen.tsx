@@ -7,7 +7,7 @@ import { Avatar } from "../ui/Avatar";
 import { Dialog } from "../ui/Dialog";
 import { HeartIcon } from "../ui/Icons";
 import { Picture } from "../ui/Picture";
-import { useReducedMotion } from "../ui/useReducedMotion";
+import { useReducedMotion } from "../ui/useMedia";
 
 /** When each thing happens, in milliseconds. The same times are in match.css. */
 const OPENS = 620;

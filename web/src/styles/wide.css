@@ -1,0 +1,227 @@
+/*
+ * A computer: the photo at a size it can bear, its thumbnails and the votes below, and everything
+ * there is to know beside it. The same measure is in ui/useMedia.ts.
+ */
+@media (min-width: 1000px) and (min-height: 560px) {
+	.shell {
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr);
+		grid-template-columns: auto 1fr;
+	}
+
+	.shell header,
+	.shell:has(.card) header {
+		position: static;
+		padding: 12px 28px;
+		color: var(--navy);
+	}
+
+	.shell nav,
+	.shell:has(.card) nav {
+		position: static;
+		grid-row: 1;
+		grid-column: 2;
+		display: flex;
+		justify-content: flex-end;
+		gap: 6px;
+		padding: 0 28px;
+		border: 0;
+		background: none;
+	}
+
+	.shell nav button,
+	.shell:has(.card) nav button {
+		flex-direction: row;
+		gap: 8px;
+		align-self: center;
+		min-height: 44px;
+		padding: 0 16px;
+		border-radius: 99px;
+		color: #56627a;
+		font-size: 15px;
+	}
+
+	.shell nav button:hover {
+		background: rgb(30 41 59 / 0.06);
+	}
+
+	.shell nav button[aria-current="page"],
+	.shell:has(.card) nav button[aria-current="page"] {
+		background: var(--navy);
+		color: #fff;
+	}
+
+	.shell nav button[aria-current="page"]::before {
+		display: none;
+	}
+
+	.shell > main {
+		grid-row: 2;
+		grid-column: 1 / -1;
+	}
+
+	.page {
+		padding-inline: max(28px, (100% - 1240px) / 2);
+	}
+
+	/* The photos are 720 by 480: past this width they would only blur. */
+	.shell:has(.card) .explore {
+		--photo: min(1180px, 100vw - 540px, (100dvh - 290px) * 1.5);
+		position: static;
+		display: grid;
+		grid-template-rows: calc(var(--photo) / 1.5) auto 1fr;
+		grid-template-columns: var(--photo) clamp(400px, 26vw, 600px);
+		gap: 14px 28px;
+		justify-content: center;
+		padding: 8px 28px 20px;
+	}
+
+	.stack {
+		z-index: 2;
+	}
+
+	.shell:has(.card) .stack {
+		grid-row: 1;
+		grid-column: 1;
+	}
+
+	.card {
+		border-radius: 24px;
+		box-shadow: 0 12px 36px rgb(30 41 59 / 0.16);
+	}
+
+	/* What the card says on a phone is beside it here. */
+	.card .info,
+	.card .ticks,
+	.card .photo::after {
+		display: none;
+	}
+
+	.card .open {
+		cursor: zoom-in;
+	}
+
+	.half {
+		bottom: 0;
+		width: 16%;
+		opacity: 0;
+		transition: opacity 0.18s;
+	}
+
+	.half svg {
+		box-sizing: content-box;
+		padding: 12px;
+		border-radius: 50%;
+		background: rgb(12 18 32 / 0.55);
+	}
+
+	.card:hover .half,
+	.half:focus-visible {
+		opacity: 1;
+	}
+
+	.no-photo {
+		top: 18px;
+	}
+
+	.stamp {
+		top: 40px;
+		font-size: 40px;
+	}
+
+	.explore > .thumbs {
+		grid-row: 2;
+		grid-column: 1;
+		align-items: flex-start;
+		padding: 2px;
+	}
+
+	.explore > .thumbs button {
+		flex: 1 1 0;
+		min-width: 84px;
+		max-width: 132px;
+	}
+
+	.explore > .thumbs button[aria-current] {
+		border-color: var(--coral-deep);
+	}
+
+	.explore > aside {
+		grid-row: 1 / 4;
+		grid-column: 2;
+		display: flex;
+		align-self: start;
+		max-height: 100%;
+		min-height: 0;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: 24px;
+		background: #fff;
+		box-shadow: 0 8px 28px rgb(30 41 59 / 0.08);
+	}
+
+	.shell:has(.card) .actions {
+		position: static;
+		grid-row: 3;
+		grid-column: 1;
+		align-self: start;
+		justify-self: center;
+		gap: 26px;
+		padding: 4px 0 0;
+	}
+
+	.shell:has(.card) .label {
+		color: var(--muted);
+	}
+
+	.round:hover:not(:disabled) .disc {
+		transform: translateY(-3px);
+	}
+
+	.details {
+		padding: 24px;
+	}
+
+	.details h2 {
+		font-size: 26px;
+	}
+
+	.map iframe {
+		height: 280px;
+	}
+
+	/* An open match: a window over the page, not the whole screen. */
+	.sheet {
+		inset: max(28px, (100% - 920px) / 2) max(28px, (100% - 1640px) / 2);
+		flex-direction: row;
+		overflow: hidden;
+		border-radius: 26px;
+		box-shadow:
+			0 0 0 100vmax rgb(15 23 42 / 0.55),
+			0 30px 80px rgb(8 14 28 / 0.4);
+	}
+
+	.gallery {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.big {
+		flex: 1;
+		max-height: none;
+		min-height: 0;
+		aspect-ratio: auto;
+	}
+
+	.gallery .thumbs {
+		justify-content: safe center;
+	}
+
+	.sheet .details {
+		flex: 0 0 clamp(400px, 34%, 560px);
+	}
+
+	.sheet .sheet-price {
+		padding-right: 56px;
+	}
+}

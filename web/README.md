@@ -48,10 +48,11 @@ There is no chat: housing-ops has no messages.
 
 ## On screen
 
-- The photo of the home to vote is the whole screen. A tap on it opens the home;
-  its two sides turn the photos.
+- On a phone the photo of the home to vote is the whole screen: a tap on it opens
+  the home, its two sides turn the photos. On a computer everything about the
+  home is beside its photo, and a click on the photo zooms it (`wide.css`).
 - An open home shows every fact the API has: price moves, the checks against the
-  profile and the agent's notes too (`factsOf` in `src/model/format.ts`). A photo
+  profile and the agent's notes too (`src/ui/HomeDetails.tsx`). A photo
   goes full screen, with pinch, wheel, double tap or buttons to zoom
   (`src/ui/PhotoViewer.tsx`, its arithmetic in `src/ui/zoom.ts`).
 - The small map of an open home is a frame of openstreetmap.org, which therefore

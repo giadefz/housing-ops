@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { clear } from "../fx/burst";
 import { cheer, play, readySounds } from "../fx/play";
 import type { Choice, Deck, DeckCard } from "../model/types";
+import { Thumbs } from "../ui/Gallery";
 import { HomeCard, type Action } from "../ui/HomeCard";
+import { HomeDetails } from "../ui/HomeDetails";
 import { CrossIcon, HeartIcon, RewindIcon, StarIcon } from "../ui/Icons";
 import { Logo } from "../ui/Logo";
 import { useSwipe } from "../ui/useSwipe";
@@ -25,7 +27,13 @@ interface Props {
 	/** A button or a key: the same as `onVote`, guarded against double presses. */
 	onPress: (action: Action, at: number) => void;
 	onUndo: (at: number) => void;
-	onDetails: (card: DeckCard) => void;
+	/** The photo on show of a home. */
+	photoAt: (id: string) => number;
+	onPhoto: (id: string, at: number) => void;
+	onOpen: (card: DeckCard) => void;
+	/** There is room for everything about the home beside its photo. */
+	wide: boolean;
+	onRequestViewing: (card: DeckCard) => Promise<void>;
 	onGone: (key: string) => void;
 	onDragging: (dragging: boolean) => void;
 	onRefresh: () => void;
@@ -85,7 +93,7 @@ export function Explore(props: Props) {
 			if (event.repeat) return;
 			if (action) now.onPress(action, event.timeStamp);
 			else if (undo) now.onUndo(event.timeStamp);
-			else if (now.deck.cards[0]) now.onDetails(now.deck.cards[0]);
+			else if (now.deck.cards[0]) now.onOpen(now.deck.cards[0]);
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
@@ -146,13 +154,32 @@ export function Explore(props: Props) {
 						card={layer.card}
 						role={layer.role}
 						action={"action" in layer ? layer.action : undefined}
-						onDetails={() => props.onDetails(layer.card)}
+						at={props.photoAt(layer.card.home.id)}
+						onAt={(at) => props.onPhoto(layer.card.home.id, at)}
+						onOpen={() => props.onOpen(layer.card)}
 						onGone={() =>
 							"gone" in layer && props.onGone(layer.gone)
 						}
 					/>
 				))}
 			</div>
+			{props.wide && top && (
+				<>
+					<Thumbs
+						key={`photos-${top.home.id}`}
+						photos={top.home.photos}
+						at={props.photoAt(top.home.id)}
+						onAt={(at) => props.onPhoto(top.home.id, at)}
+					/>
+					<aside aria-label="About this home">
+						<HomeDetails
+							key={top.home.id}
+							card={top}
+							onRequestViewing={() => props.onRequestViewing(top)}
+						/>
+					</aside>
+				</>
+			)}
 			<div class="actions" role="group" aria-label="Vote">
 				<button
 					type="button"

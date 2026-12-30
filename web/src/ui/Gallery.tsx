@@ -15,19 +15,7 @@ export function Gallery({
 	onAt: (at: number) => void;
 	onZoom: () => void;
 }) {
-	const strip = useRef<HTMLDivElement>(null);
 	const many = photos.length > 1;
-
-	useEffect(() => {
-		const box = strip.current;
-		const chosen = box?.children[at] as HTMLElement | undefined;
-		if (box && chosen)
-			box.scrollTo({
-				left:
-					chosen.offsetLeft -
-					(box.clientWidth - chosen.offsetWidth) / 2,
-			});
-	}, [at]);
 
 	return (
 		<div class="gallery">
@@ -65,21 +53,48 @@ export function Gallery({
 					</>
 				)}
 			</div>
-			{many && (
-				<div class="thumbs" ref={strip}>
-					{photos.map((photo, i) => (
-						<button
-							key={i}
-							type="button"
-							aria-label={`Photo ${i + 1}`}
-							aria-current={i === at ? "true" : undefined}
-							onClick={() => onAt(i)}
-						>
-							<Picture photo={photo} alt="" />
-						</button>
-					))}
-				</div>
-			)}
+			<Thumbs photos={photos} at={at} onAt={onAt} />
+		</div>
+	);
+}
+
+/** All the photos in a row, with the one on show always in sight. */
+export function Thumbs({
+	photos,
+	at,
+	onAt,
+}: {
+	photos: Photo[];
+	at: number;
+	onAt: (at: number) => void;
+}) {
+	const strip = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		const box = strip.current;
+		const chosen = box?.children[at] as HTMLElement | undefined;
+		if (box && chosen)
+			box.scrollTo({
+				left:
+					chosen.offsetLeft -
+					(box.clientWidth - chosen.offsetWidth) / 2,
+			});
+	}, [at]);
+
+	if (photos.length < 2) return null;
+	return (
+		<div class="thumbs" ref={strip}>
+			{photos.map((photo, i) => (
+				<button
+					key={i}
+					type="button"
+					aria-label={`Photo ${i + 1}`}
+					aria-current={i === at ? "true" : undefined}
+					onClick={() => onAt(i)}
+				>
+					<Picture photo={photo} alt="" />
+				</button>
+			))}
 		</div>
 	);
 }

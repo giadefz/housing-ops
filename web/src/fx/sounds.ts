@@ -82,12 +82,32 @@ export function score(
 	};
 	switch (cue) {
 		case "yes":
-			pluck(659.25, 0, 0.26);
-			pluck(987.77, 0.075, 0.3, 0.6);
+			// A quick leap up, with a sparkle where it lands.
+			for (const [index, hz] of [
+				523.25, 659.25, 783.99, 1046.5,
+			].entries())
+				pluck(hz, index * 0.055, 0.26 + index * 0.03, 0.4);
+			pluck(1567.98, 0.23, 0.26, 0.6);
+			pluck(2093, 0.29, 0.14, 0.8);
 			break;
 		case "no":
-			tone(on, to, "sine", 240, 120, at, 0.75, 0.2);
-			air(on, to, 1400, 350, at, 0.2, 0.16);
+			// The "wrong" of a quiz: two low buzzes, the second one lower and longer.
+			for (const [after, hz, long] of [
+				[0, 185, 0.13],
+				[0.16, 139, 0.3],
+			] as const)
+				// Two voices a little out of tune: that is what sounds wrong.
+				for (const voice of [hz, hz * 1.06])
+					tone(
+						on,
+						to,
+						"sawtooth",
+						voice,
+						voice * 0.94,
+						at + after,
+						0.3,
+						long,
+					);
 			break;
 		case "save":
 			pluck(1174.66, 0, 0.14, 0.7);
