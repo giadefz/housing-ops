@@ -1,4 +1,4 @@
-/** Base class for every error the application raises. The wire layer maps these to failure envelopes. */
+/** Base class for every error the application raises. The wire layer maps these to failure results. */
 export abstract class AppError extends Error {
 	constructor(message: string, options?: ErrorOptions) {
 		super(message, options);

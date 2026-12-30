@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { API_VERSION } from "../src/core/version.js";
-import { fail, ok } from "../src/adapters/primary/cli/envelope.js";
+import { fail, ok } from "../src/adapters/primary/cli/result.js";
 
-describe("envelope", () => {
+describe("result", () => {
 	it("ok carries version and data", () => {
 		expect(ok({ a: 1 })).toEqual({
 			ok: true,

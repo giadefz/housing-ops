@@ -1,5 +1,5 @@
 import { PublishInputSchema } from "../../../../core/schemas/requests.js";
-import { fail, ok } from "../envelope.js";
+import { fail, ok } from "../result.js";
 import { CLI_MEMBER_ID } from "../identity.js";
 import { readNumber, readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";

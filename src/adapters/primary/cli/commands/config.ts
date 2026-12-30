@@ -3,7 +3,7 @@ import { errorMessage } from "../../../../core/errors/message.js";
 import type { ApplicationPort } from "../../../../core/ports/application.port.js";
 import { ConfigSchema } from "../../../../core/schemas/config.js";
 import type { Config } from "../../../../core/schemas/config.js";
-import { fail, ok } from "../envelope.js";
+import { fail, ok } from "../result.js";
 import { readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";
 

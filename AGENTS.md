@@ -65,7 +65,7 @@ to end rather than improvising.
 ## Reach for a doc by the branch that matches
 
 - **Running a command or reading its output** — `docs/design/api.md`: the
-  commands and their JSON envelopes (stdout = envelope, stderr = logs).
+  commands and their JSON results (stdout = result, stderr = logs).
 - **Editing config** — `docs/design/config.md`: `instance.yml`, the store's
   shared config and profiles, and `extensions.yml`.
 - **Adding a source** ("add a provider", "scrape <portal>") —

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Envelope } from "../src/adapters/primary/cli/envelope.js";
+import type { Result } from "../src/adapters/primary/cli/result.js";
 import { runCli } from "../src/adapters/primary/cli/run.js";
 import { storeFactory } from "../src/adapters/secondary/store-factory.js";
 import type {
@@ -50,8 +50,8 @@ function emptyRoot(): string {
 	return root;
 }
 
-/** Drives one CLI invocation in `root` and returns the parsed stdout envelope. */
-async function cli<T>(root: string, ...argv: string[]): Promise<Envelope<T>> {
+/** Drives one CLI invocation in `root` and returns the parsed stdout result. */
+async function cli<T>(root: string, ...argv: string[]): Promise<Result<T>> {
 	const chunks: string[] = [];
 	const write = vi
 		.spyOn(process.stdout, "write")
@@ -68,7 +68,7 @@ async function cli<T>(root: string, ...argv: string[]): Promise<Envelope<T>> {
 	} finally {
 		write.mockRestore();
 	}
-	return JSON.parse(chunks.join("")) as Envelope<T>;
+	return JSON.parse(chunks.join("")) as Result<T>;
 }
 
 function writeJson(root: string, name: string, value: unknown): string {

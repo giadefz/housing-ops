@@ -1,4 +1,4 @@
-import { ok } from "../envelope.js";
+import { ok } from "../result.js";
 import type { CommandHandler } from "./types.js";
 
 /** System commands: version and workspace validation. */

@@ -1,14 +1,15 @@
 {
   "name": "housing-ops",
   "version": "0.1.0",
-  "description": "Your own housing-search engine — deterministic backend for rent/buy search",
+  "description": "Your own housing-search engine \u2014 deterministic backend for rent/buy search",
   "type": "module",
   "license": "MIT",
   "engines": {
     "node": ">=20"
   },
   "bin": {
-    "housing-ops": "./dist/adapters/primary/cli/main.js"
+    "housing-ops": "./dist/adapters/primary/cli/main.js",
+    "housing-ops-http": "./dist/adapters/primary/http/main.js"
   },
   "scripts": {
     "build": "tsc",

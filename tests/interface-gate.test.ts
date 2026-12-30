@@ -47,6 +47,14 @@ describe("interface gate", () => {
 		);
 	});
 
+	it("refuses to start HTTP when instance.yml disables it", async () => {
+		const root = emptyRoot();
+		writeInstance(root, instanceFixture(["cli"]));
+		await expect(createApplication(root, "http")).rejects.toThrow(
+			InterfaceDisabledError,
+		);
+	});
+
 	it("starts before instance.yml exists", async () => {
 		await expect(createApplication(emptyRoot())).resolves.toBeDefined();
 	});

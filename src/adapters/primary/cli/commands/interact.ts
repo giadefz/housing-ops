@@ -1,6 +1,6 @@
 import { InteractionInputSchema } from "../../../../core/schemas/requests.js";
 import type { Flags } from "../argv.js";
-import { fail, ok } from "../envelope.js";
+import { fail, ok } from "../result.js";
 import { CLI_MEMBER_ID } from "../identity.js";
 import { readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";

@@ -5,13 +5,15 @@ import { readWorkspaceFiles } from "./adapters/secondary/workspace.js";
 import { composeApplication } from "./composition/index.js";
 import { irelandPack } from "./countries/ie/pack.js";
 import type { ApplicationPort } from "./core/ports/application.port.js";
+import type { InstanceInterface } from "./core/schemas/instance.js";
 import { assertInterfaceEnabled } from "./core/services/instance.service.js";
 
-/** Builds the application with the bundled adapters. */
+/** Builds the application with the bundled adapters, gated on the chosen interface. */
 export async function createApplication(
 	root: string,
+	interfaceName: InstanceInterface = "cli",
 ): Promise<ApplicationPort> {
-	assertInterfaceEnabled(readInstance(root), "cli");
+	assertInterfaceEnabled(readInstance(root), interfaceName);
 	return composeApplication(root, {
 		storeFactory,
 		readWorkspaceFiles: readWorkspaceFiles,

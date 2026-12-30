@@ -2,7 +2,7 @@
 import { pathToFileURL } from "node:url";
 import { createApplication } from "../../../bundled.js";
 import { resolveRoot } from "../../secondary/workspace.js";
-import { fail } from "./envelope.js";
+import { fail } from "./result.js";
 import { toFailure } from "./failures.js";
 import { finish, runCli } from "./run.js";
 

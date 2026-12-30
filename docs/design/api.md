@@ -1,4 +1,4 @@
-# Command surface — the inbound port and the CLI adapter
+# Command surface — the inbound port and its adapters
 
 `ApplicationPort` (`core/ports/application.port.ts`) is the versioned use-case
 surface every inbound adapter drives. It extends the capability interfaces
@@ -11,20 +11,65 @@ given adapters into it. `createApplication(root)` (`src/bundled.ts`) supplies
 the bundled adapters: SQLite, the filesystem workspace, the system clock, the
 Ireland pack. Each inbound adapter has its own entry point. The CLI adapter is
 split by concept (`cli/commands/<concept>.ts`) behind a shared `CommandHandler`;
-`cli/run.ts` parses argv, dispatches, prints the envelope, and sets the exit
+`cli/run.ts` parses argv, dispatches, prints the result, and sets the exit
 code. The CLI starts only when `instance.yml` lists `cli`; a missing instance
 file still starts it so `init` can create one. Future interfaces (HTTP, MCP)
-depend on the same port and build their own envelope.
+depend on the same port and build their own result.
 
-Every command prints exactly one envelope to stdout and logs to stderr:
+Every command prints exactly one result to stdout and logs to stderr:
 
 ```json
 { "ok": true, "version": 2, "data": {} }
 { "ok": false, "version": 2, "error": { "code": "…", "message": "…", "hint": "…" } }
 ```
 
-`housing-ops version` → `{ core: "0.1.0", api: 2 }`. Breaking the envelope or
+`housing-ops version` → `{ core: "0.1.0", api: 2 }`. Breaking the result shape or
 any command's `data` shape bumps `api`.
+
+## HTTP adapter
+
+`src/adapters/primary/http/` serves the same use cases over JSON HTTP. It starts
+only when `instance.yml` lists `http` (`HOUSING_OPS_HTTP_HOST` default
+`127.0.0.1`, `HOUSING_OPS_HTTP_PORT` default `3000`). It returns the same
+`ok`/`fail` result: HTTP 200 for `ok`, and the status implied by the failure
+code (`VALIDATION` 400, `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `*_NOT_FOUND`
+404, `METHOD_NOT_ALLOWED` 405, `INVALID_TRANSITION` 409, `INTERNAL_ERROR`
+500).
+
+Authentication is one seam (`Authenticator.authenticate(request) → Actor |
+null`, `Actor = { memberId, role }`). Member routes act only on the
+authenticated `memberId`; admin routes require `role: "admin"`. Until Keycloak
+lands (M2c), the bundled server uses a development header identity
+(`x-housing-ops-member`, `x-housing-ops-role`) and refuses to start unless
+`HOUSING_OPS_DEV_AUTH=1` is set.
+
+| Method & path | Access | Use case |
+|---|---|---|
+| `GET /health` | public | liveness |
+| `GET /version` | public | `{ core, api }` |
+| `GET /me/profile[?path=]` | member | `profile get` |
+| `PUT /me/profile` | member | `profile set` (`{ path, value }`) |
+| `GET /me/feed` | member | `feed status` |
+| `POST /me/feed/fill` | member | `feed fill` |
+| `DELETE /me/feed` | member | `feed empty` |
+| `GET /me/queue?status=&limit=` | member | `queue` |
+| `GET /me/offers/:id` | member | `offer get` |
+| `POST /me/offers/:id/verdict` | member | `verdict set` |
+| `POST /me/offers/:id/interactions` | member | `interact` |
+| `GET /me/digest` | member | `profile digest` |
+| `POST /me/publish-now` | member | `publish now` |
+| `GET /admin/config` | admin | `config get` |
+| `PUT /admin/config` | admin | `config set` |
+| `POST /admin/scan` | admin | `scan` (`{ providerId? }`) |
+| `GET /admin/validate` | admin | `validate` |
+| `GET /admin/providers` | admin | `provider list` |
+| `POST /admin/providers/:id/test` | admin | `provider test` |
+| `GET /admin/filters` | admin | `filter list` |
+| `POST /admin/filters/:id/check` | admin | `filter check` |
+
+`init` and `config import` stay CLI-only: the local CLI is the bootstrap trust
+root (D72). Request bodies are JSON; malformed or schema-invalid bodies return
+`VALIDATION`.
 
 | Command | Input | `data` on success |
 |---|---|---|

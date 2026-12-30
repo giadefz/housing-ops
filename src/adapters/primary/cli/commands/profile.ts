@@ -3,7 +3,7 @@ import {
 	ProfileGetSchema,
 	ProfileSetSchema,
 } from "../../../../core/schemas/requests.js";
-import { fail, ok } from "../envelope.js";
+import { fail, ok } from "../result.js";
 import { CLI_MEMBER_ID } from "../identity.js";
 import { readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";

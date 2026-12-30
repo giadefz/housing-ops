@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { errorMessage } from "../../../../core/errors/message.js";
 import { InitInputSchema } from "../../../../core/schemas/init.js";
 import type { InitInput } from "../../../../core/schemas/init.js";
-import { fail, ok } from "../envelope.js";
+import { fail, ok } from "../result.js";
 import { readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";
 

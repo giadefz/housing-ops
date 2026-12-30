@@ -1,4 +1,4 @@
-import { fail, ok } from "../envelope.js";
+import { fail, ok } from "../result.js";
 import type { CommandHandler } from "./types.js";
 
 /** Provider commands: list configured providers, or trial-run one on a sample. */

@@ -1,4 +1,4 @@
-import { fail, ok } from "../envelope.js";
+import { fail, ok } from "../result.js";
 import { CLI_MEMBER_ID } from "../identity.js";
 import type { CommandHandler } from "./types.js";
 

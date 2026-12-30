@@ -142,7 +142,7 @@ src/
     schemas/             # instance, shared config, profiles, requests
     errors/              # typed errors the wire layer maps to failure codes
   adapters/
-    primary/cli/         # argv, dispatch, commands/, envelope printing (entry point)
+    primary/cli/         # argv, dispatch, commands/, result printing (entry point)
     secondary/           # workspace, storage/sqlite, providers, filters, publishers
   countries/ie/          # the Ireland pack
 providers.local/  filters.local/   # yours (approved + hash-pinned in extensions.yml)

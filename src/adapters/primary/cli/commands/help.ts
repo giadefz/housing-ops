@@ -1,4 +1,4 @@
-import { ok, type Envelope } from "../envelope.js";
+import { ok, type Result } from "../result.js";
 
 const commands = [
 	{ name: "version", status: "implemented" },
@@ -24,6 +24,6 @@ const commands = [
 ];
 
 /** The command menu. */
-export function help(): Envelope<unknown> {
+export function help(): Result<unknown> {
 	return ok({ commands });
 }

@@ -1,6 +1,6 @@
 import type { ApplicationPort } from "../../../core/ports/application.port.js";
 import { parseArgs, type ParsedArgs } from "./argv.js";
-import { fail, type Envelope } from "./envelope.js";
+import { fail, type Result } from "./result.js";
 import { toFailure } from "./failures.js";
 import { help } from "./commands/help.js";
 import { feedCommands } from "./commands/feed.js";
@@ -86,17 +86,17 @@ function describeOne(error: unknown): string {
 	return String(error);
 }
 
-/** Prints one envelope to stdout and sets the exit code. */
-export function finish(envelope: Envelope<unknown>): void {
-	process.stdout.write(`${JSON.stringify(envelope, null, 2)}\n`);
-	process.exitCode = exitCodeFor(envelope);
+/** Prints one result to stdout and sets the exit code. */
+export function finish(result: Result<unknown>): void {
+	process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+	process.exitCode = exitCodeFor(result);
 }
 
-function exitCodeFor(envelope: Envelope<unknown>): number {
-	if (envelope.ok) return 0;
+function exitCodeFor(result: Result<unknown>): number {
+	if (result.ok) return 0;
 	if (
-		envelope.error.code === "USAGE" ||
-		envelope.error.code === "UNKNOWN_COMMAND"
+		result.error.code === "USAGE" ||
+		result.error.code === "UNKNOWN_COMMAND"
 	)
 		return 2;
 	return 1;

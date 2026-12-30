@@ -1,4 +1,4 @@
-import { fail, ok } from "../envelope.js";
+import { fail, ok } from "../result.js";
 import type { CommandHandler } from "./types.js";
 
 /** Filter commands: list the configured stages, or dry-run one filter. */
