@@ -349,7 +349,10 @@ describe("keycloak auth", () => {
 		let base = "";
 		const server = http.createServer((request, response) => {
 			const url = new URL(request.url ?? "/", "http://localhost");
-			if (url.pathname === "/.well-known/openid-configuration") {
+			if (
+				url.pathname ===
+				"/realms/housing-ops/.well-known/openid-configuration"
+			) {
 				sendJson(response, 200, {
 					issuer: publicIssuer,
 					authorization_endpoint: `${publicIssuer}/protocol/openid-connect/auth`,

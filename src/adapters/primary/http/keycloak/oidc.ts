@@ -113,7 +113,7 @@ async function fetchDiscovery(
 	issuer: string,
 	internalUrl?: string,
 ): Promise<OidcDiscovery> {
-	const base = (internalUrl ?? issuer).replace(/\/+$/, "");
+	const base = internalIssuer(issuer, internalUrl);
 	const response = await fetch(`${base}/.well-known/openid-configuration`);
 	if (!response.ok)
 		throw new OidcError(`discovery failed: ${response.status}`);
@@ -133,6 +133,18 @@ async function fetchDiscovery(
 			internalUrl,
 		),
 	};
+}
+
+/** Rewrites the issuer's origin to the internal base while keeping its realm path. */
+function internalIssuer(issuer: string, internalUrl?: string): string {
+	const clean = issuer.replace(/\/+$/, "");
+	if (internalUrl === undefined) return clean;
+	const internal = new URL(internalUrl);
+	const rewritten = new URL(clean);
+	rewritten.protocol = internal.protocol;
+	rewritten.hostname = internal.hostname;
+	rewritten.port = internal.port;
+	return rewritten.toString().replace(/\/+$/, "");
 }
 
 /** Replaces an endpoint's origin with the internal base origin, keeping its path. */
