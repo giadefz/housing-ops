@@ -1,3 +1,4 @@
+import { ProfileSchema } from "../../../../core/schemas/profile.js";
 import {
 	InteractionInputSchema,
 	ProfileGetSchema,
@@ -8,7 +9,7 @@ import {
 } from "../../../../core/schemas/requests.js";
 import { ok } from "../../shared/result.js";
 import type { Route } from "../router.js";
-import { parseInput, requireActor } from "./parse.js";
+import { requireActor, respond } from "./parse.js";
 
 function queueInput(query: URLSearchParams): unknown {
 	const status = query.get("status");
@@ -34,37 +35,38 @@ export const memberRoutes: Route[] = [
 		method: "GET",
 		path: "/me/profile",
 		access: "member",
-		handle: async (context) => {
-			const actor = requireActor(context);
-			const parsed = parseInput(
-				ProfileGetSchema,
-				profileGetInput(context.query),
-			);
-			if (!parsed.ok) return parsed.result;
-			return ok(
-				await context.app.getProfile({
-					memberId: actor.memberId,
-					path: parsed.value.path,
+		handle: (context) =>
+			respond(ProfileGetSchema, profileGetInput(context.query), (input) =>
+				context.app.getProfile({
+					memberId: requireActor(context).memberId,
+					path: input.path,
 				}),
-			);
-		},
+			),
+	},
+	{
+		method: "POST",
+		path: "/me/profile",
+		access: "member",
+		handle: (context) =>
+			respond(ProfileSchema, context.body, (profile) =>
+				context.app.createProfile({
+					memberId: requireActor(context).memberId,
+					profile,
+				}),
+			),
 	},
 	{
 		method: "PUT",
 		path: "/me/profile",
 		access: "member",
-		handle: async (context) => {
-			const actor = requireActor(context);
-			const parsed = parseInput(ProfileSetSchema, context.body);
-			if (!parsed.ok) return parsed.result;
-			return ok(
-				await context.app.setProfile({
-					memberId: actor.memberId,
-					path: parsed.value.path,
-					value: parsed.value.value,
+		handle: (context) =>
+			respond(ProfileSetSchema, context.body, (input) =>
+				context.app.setProfile({
+					memberId: requireActor(context).memberId,
+					path: input.path,
+					value: input.value,
 				}),
-			);
-		},
+			),
 	},
 	{
 		method: "GET",
@@ -103,19 +105,13 @@ export const memberRoutes: Route[] = [
 		method: "GET",
 		path: "/me/queue",
 		access: "member",
-		handle: async (context) => {
-			const parsed = parseInput(
-				QueueInputSchema,
-				queueInput(context.query),
-			);
-			if (!parsed.ok) return parsed.result;
-			return ok(
-				await context.app.listQueue({
+		handle: (context) =>
+			respond(QueueInputSchema, queueInput(context.query), (queue) =>
+				context.app.listQueue({
 					memberId: requireActor(context).memberId,
-					queue: parsed.value,
+					queue,
 				}),
-			);
-		},
+			),
 	},
 	{
 		method: "GET",
@@ -133,35 +129,27 @@ export const memberRoutes: Route[] = [
 		method: "POST",
 		path: "/me/offers/:id/verdict",
 		access: "member",
-		handle: async (context) => {
-			const actor = requireActor(context);
-			const parsed = parseInput(VerdictInputSchema, context.body);
-			if (!parsed.ok) return parsed.result;
-			return ok(
-				await context.app.setVerdict({
-					memberId: actor.memberId,
+		handle: (context) =>
+			respond(VerdictInputSchema, context.body, (verdict) =>
+				context.app.setVerdict({
+					memberId: requireActor(context).memberId,
 					offerId: offerIdOf(context.params),
-					verdict: parsed.value,
+					verdict,
 				}),
-			);
-		},
+			),
 	},
 	{
 		method: "POST",
 		path: "/me/offers/:id/interactions",
 		access: "member",
-		handle: async (context) => {
-			const actor = requireActor(context);
-			const parsed = parseInput(InteractionInputSchema, context.body);
-			if (!parsed.ok) return parsed.result;
-			return ok(
-				await context.app.interact({
-					memberId: actor.memberId,
+		handle: (context) =>
+			respond(InteractionInputSchema, context.body, (interaction) =>
+				context.app.interact({
+					memberId: requireActor(context).memberId,
 					offerId: offerIdOf(context.params),
-					interaction: parsed.value,
+					interaction,
 				}),
-			);
-		},
+			),
 	},
 	{
 		method: "GET",
@@ -178,16 +166,12 @@ export const memberRoutes: Route[] = [
 		method: "POST",
 		path: "/me/publish-now",
 		access: "member",
-		handle: async (context) => {
-			const actor = requireActor(context);
-			const parsed = parseInput(PublishInputSchema, context.body ?? {});
-			if (!parsed.ok) return parsed.result;
-			return ok(
-				await context.app.publishNow({
-					memberId: actor.memberId,
-					publish: parsed.value,
+		handle: (context) =>
+			respond(PublishInputSchema, context.body ?? {}, (publish) =>
+				context.app.publishNow({
+					memberId: requireActor(context).memberId,
+					publish,
 				}),
-			);
-		},
+			),
 	},
 ];

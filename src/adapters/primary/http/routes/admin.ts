@@ -3,7 +3,7 @@ import { ConfigSchema } from "../../../../core/schemas/config.js";
 import { InviteInputSchema } from "../../../../core/schemas/requests.js";
 import { ok } from "../../shared/result.js";
 import type { Route } from "../router.js";
-import { parseInput, requireActor } from "./parse.js";
+import { requireActor, respond } from "./parse.js";
 
 const ScanBodySchema = z.object({
 	providerId: z.string().min(1).optional(),
@@ -21,27 +21,22 @@ export const adminRoutes: Route[] = [
 		method: "PUT",
 		path: "/admin/config",
 		access: "admin",
-		handle: async (context) => {
-			const parsed = parseInput(ConfigSchema, context.body);
-			if (!parsed.ok) return parsed.result;
-			return ok(await context.app.setConfig(parsed.value));
-		},
+		handle: (context) =>
+			respond(ConfigSchema, context.body, (config) =>
+				context.app.setConfig(config),
+			),
 	},
 	{
 		method: "POST",
 		path: "/admin/scan",
 		access: "admin",
-		handle: async (context) => {
-			const actor = requireActor(context);
-			const parsed = parseInput(ScanBodySchema, context.body ?? {});
-			if (!parsed.ok) return parsed.result;
-			return ok(
-				await context.app.scan({
-					memberId: actor.memberId,
-					providerId: parsed.value.providerId,
+		handle: (context) =>
+			respond(ScanBodySchema, context.body ?? {}, (input) =>
+				context.app.scan({
+					memberId: requireActor(context).memberId,
+					providerId: input.providerId,
 				}),
-			);
-		},
+			),
 	},
 	{
 		method: "GET",
@@ -53,11 +48,10 @@ export const adminRoutes: Route[] = [
 		method: "POST",
 		path: "/admin/invites",
 		access: "admin",
-		handle: async (context) => {
-			const parsed = parseInput(InviteInputSchema, context.body);
-			if (!parsed.ok) return parsed.result;
-			return ok(await context.app.inviteMember(parsed.value));
-		},
+		handle: (context) =>
+			respond(InviteInputSchema, context.body, (invite) =>
+				context.app.inviteMember(invite),
+			),
 	},
 	{
 		method: "GET",

@@ -53,7 +53,9 @@ authenticated `memberId`; admin routes require `role: "admin"`. When
   is the confidential-client secret).
 - **Invites** — a first login by a verified email consumes a pending invite
   (`email → role`), creates the member, and binds the Keycloak `sub` to it.
-  Later logins resolve by `sub`; role comes from the bound member row.
+  Later logins resolve by `sub`; role comes from the bound member row. A new
+  member creates their own profile with `POST /me/profile` before filling a
+  feed; `PUT /me/profile` edits a dotted path afterwards.
 - Without Keycloak auth, the server uses the development header identity
   (`x-housing-ops-member`, `x-housing-ops-role`) only when
   `HOUSING_OPS_DEV_AUTH=1`; otherwise it refuses to start.
@@ -63,6 +65,7 @@ authenticated `memberId`; admin routes require `role: "admin"`. When
 | `GET /health` | public | liveness |
 | `GET /version` | public | `{ core, api }` |
 | `GET /me/profile[?path=]` | member | `profile get` |
+| `POST /me/profile` | member | create the member's profile (fails `PROFILE_EXISTS`) |
 | `PUT /me/profile` | member | `profile set` (`{ path, value }`) |
 | `GET /me/feed` | member | `feed status` |
 | `POST /me/feed/fill` | member | `feed fill` |

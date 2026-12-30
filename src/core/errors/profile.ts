@@ -25,3 +25,11 @@ export class ProfileNotFoundError extends AppError {
 		this.name = "ProfileNotFoundError";
 	}
 }
+
+/** Thrown when creating a profile for a member that already has one. */
+export class ProfileExistsError extends AppError {
+	constructor(memberId: string) {
+		super(`profile already exists for member ${memberId}`);
+		this.name = "ProfileExistsError";
+	}
+}

@@ -1,5 +1,6 @@
 import {
 	InvalidProfileValueError,
+	ProfileExistsError,
 	ProfileNotFoundError,
 	ProfilePathError,
 } from "../errors/profile.js";
@@ -14,6 +15,11 @@ import { ProfileSchema, type Profile } from "../schemas/profile.js";
 export interface MemberProfileRequest {
 	store: OfferStorePort;
 	memberId: string;
+}
+
+/** A request to create a member's profile. */
+export interface ProfileCreateRequest extends MemberProfileRequest {
+	profile: Profile;
 }
 
 /** A request to read a member's profile, optionally at a dotted path. */
@@ -36,6 +42,19 @@ export async function getMemberProfile(
 		path: request.path ?? null,
 		value: readProfileValue(profile, request.path),
 	};
+}
+
+/** Creates a member's profile; fails when the member already has one. */
+export async function createMemberProfile(
+	request: ProfileCreateRequest,
+): Promise<ProfileValueResult> {
+	const existing = await request.store.readMemberProfile(request.memberId);
+	if (existing !== null) throw new ProfileExistsError(request.memberId);
+	const parsed = ProfileSchema.safeParse(request.profile);
+	if (!parsed.success)
+		throw new InvalidProfileValueError(parsed.error.message);
+	await request.store.writeMemberProfile(request.memberId, parsed.data);
+	return { path: null, value: parsed.data };
 }
 
 /** Sets one dotted path on a member's profile and writes it. */

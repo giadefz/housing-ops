@@ -20,6 +20,7 @@ import {
 import { PublisherError } from "../../../core/errors/publisher.js";
 import {
 	InvalidProfileValueError,
+	ProfileExistsError,
 	ProfileNotFoundError,
 	ProfilePathError,
 } from "../../../core/errors/profile.js";
@@ -50,6 +51,7 @@ const failureSpecs = new Map<AppErrorClass, FailureSpec>([
 	[InvalidVerdictError, { code: "INVALID_VERDICT" }],
 	[ProfilePathError, { code: "PROFILE_PATH_NOT_FOUND" }],
 	[InvalidProfileValueError, { code: "INVALID_PROFILE_VALUE" }],
+	[ProfileExistsError, { code: "PROFILE_EXISTS" }],
 	[
 		ProfileNotFoundError,
 		{ code: "PROFILE_NOT_FOUND", hint: "run housing-ops init" },

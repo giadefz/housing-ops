@@ -6,6 +6,7 @@ import { getConfig, setConfig } from "../../core/services/config.service.js";
 import { buildImportInput } from "../../core/services/import.service.js";
 import { initWorkspace } from "../../core/services/init.service.js";
 import {
+	createMemberProfile,
 	getMemberProfile,
 	setMemberProfile,
 } from "../../core/services/profile.service.js";
@@ -44,15 +45,25 @@ export function configModule(wiring: Wiring): ConfigPort {
 		getConfig: () =>
 			withStore(storeFactory, root, (store) => getConfig({ store })),
 		setConfig: (next) =>
-			withStore(storeFactory, root, (store) =>
-				setConfig({ store, config: next }),
-			),
+			withStore(storeFactory, root, async (store) => {
+				const stored = await setConfig({ store, config: next });
+				wiring.refreshConfig(stored);
+				return stored;
+			}),
 		getProfile: (input) =>
 			withStore(storeFactory, root, (store) =>
 				getMemberProfile({
 					store,
 					memberId: input.memberId,
 					path: input.path,
+				}),
+			),
+		createProfile: (input) =>
+			withStore(storeFactory, root, (store) =>
+				createMemberProfile({
+					store,
+					memberId: input.memberId,
+					profile: input.profile,
 				}),
 			),
 		setProfile: (input) =>

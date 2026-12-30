@@ -27,11 +27,11 @@ const CHECK_EXAMPLE_LIMIT = 5;
 
 /** Provider and filter catalogue. */
 export function catalogModule(wiring: Wiring): CatalogPort {
-	const { root, storeFactory, pack, filters, providersText, pipelineText } =
-		wiring;
+	const { root, storeFactory, pack, filters, runtime } = wiring;
 	return {
-		listProviders: () => listProviderSummaries(providersText),
-		listFilters: () => listFilters(pipelineText, pack.code, filters),
+		listProviders: () => listProviderSummaries(runtime.providersText),
+		listFilters: () =>
+			listFilters(runtime.pipelineText, pack.code, filters),
 		checkFilter: (id) =>
 			withStore(storeFactory, root, async (store) =>
 				checkFilterPort({
@@ -41,7 +41,8 @@ export function catalogModule(wiring: Wiring): CatalogPort {
 					store,
 				}),
 			),
-		testProvider: (id) => runProviderTest(providerTrial(providersText, id)),
+		testProvider: (id) =>
+			runProviderTest(providerTrial(runtime.providersText, id)),
 	};
 }
 

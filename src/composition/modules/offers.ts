@@ -12,7 +12,7 @@ import type { Wiring } from "../types.js";
 
 /** Offer reads and the member's feed. */
 export function offersModule(wiring: Wiring): OffersPort {
-	const { root, storeFactory, events, filters, pipelineText, pack } = wiring;
+	const { root, storeFactory, events, filters, runtime, pack } = wiring;
 	return {
 		getOffer: (input) =>
 			withStore(storeFactory, root, (store) =>
@@ -37,7 +37,7 @@ export function offersModule(wiring: Wiring): OffersPort {
 					events,
 					profile: await memberProfile(store, input.memberId),
 					filters: buildFilterStages(
-						pipelineText,
+						runtime.pipelineText,
 						pack.code,
 						filters,
 					),

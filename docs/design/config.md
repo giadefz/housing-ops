@@ -135,6 +135,11 @@ housing-ops profile set <path> <json-value>
 housing-ops profile digest
 ```
 
+A member invited through Keycloak starts with no profile: they create it over
+the API with `POST /me/profile` (a full validated profile) and edit it with
+`PUT /me/profile` (`{ path, value }`). The CLI acts as the `local` admin,
+whose profile is created by `init` / `config import`.
+
 ## Extensions
 
 `extensions.yml` lists approvals for user-authored code:
@@ -170,5 +175,8 @@ housing-ops config import --name Home   # add --force to replace instance.yml
 Reads `config/profile.yml`, `config/pipeline.yml`, `config/providers.yml`, and
 `config/publishers.yml`, writes the shared config and admin profile, and
 generates `instance.yml` from the profile. `config/extensions.yml` is left in
-place. After import, edit through the store commands — the old YAML files are
-no longer read by the engine.
+place. If `data/housing.db` already exists, the same command opens and migrates
+it to the multi-member model: the built-in admin (`local`) is seeded, old
+offer statuses become decisions/pool/feed entries, and analyses/interactions
+are scoped to `local` (D101) — history is kept. After import, edit through the
+store commands — the old YAML files are no longer read by the engine.

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Result } from "../../shared/result.js";
+import { ok, type Result } from "../../shared/result.js";
 import { validationFailure } from "../respond.js";
 import type { RouteContext } from "../router.js";
 import type { Actor } from "../auth.js";
@@ -24,4 +24,15 @@ export function requireActor(context: RouteContext): Actor {
 	if (context.actor === null)
 		throw new Error("route requires an authenticated actor");
 	return context.actor;
+}
+
+/** Validates input against a schema, runs the use case, and wraps its data. */
+export async function respond<T>(
+	schema: z.ZodType<T>,
+	input: unknown,
+	use: (value: T) => Promise<unknown>,
+): Promise<Result<unknown>> {
+	const parsed = parseInput(schema, input);
+	if (!parsed.ok) return parsed.result;
+	return ok(await use(parsed.value));
 }

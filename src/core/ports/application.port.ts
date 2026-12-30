@@ -228,6 +228,12 @@ export interface ProfileSetQuery extends ProfileSetInput {
 	memberId: string;
 }
 
+/** A request to create a member's profile when none exists yet. */
+export interface ProfileCreateCommand {
+	memberId: string;
+	profile: Profile;
+}
+
 /** The result of initializing an instance: its deployment identity and database path. */
 export interface InitResult {
 	instance: Instance;
@@ -276,6 +282,7 @@ export interface ConfigPort {
 	getConfig(): Promise<Config>;
 	setConfig(config: Config): Promise<Config>;
 	getProfile(input: ProfileGetQuery): Promise<ProfileValueResult>;
+	createProfile(input: ProfileCreateCommand): Promise<ProfileValueResult>;
 	setProfile(input: ProfileSetQuery): Promise<ProfileSetResult>;
 }
 

@@ -7,6 +7,7 @@ import type { ClockPort } from "../core/ports/clock.port.js";
 import type { EventBus } from "../core/ports/event-bus.port.js";
 import type { FilterPort } from "../core/ports/filter.port.js";
 import type { StoreFactory } from "../core/ports/store.port.js";
+import type { Config } from "../core/schemas/config.js";
 import type { Instance } from "../core/schemas/instance.js";
 import type { StoreSnapshot } from "./store.js";
 
@@ -34,9 +35,15 @@ export interface Wiring {
 	pack: CountryPack;
 	events: EventBus;
 	filters: Map<string, FilterPort>;
+	runtime: RuntimeConfig;
+	scanContext: ScanContext;
+	refreshConfig(config: Config | null): void;
+}
+
+/** Config-derived strings modules read at call time; refreshed when config changes. */
+export interface RuntimeConfig {
 	providersText: string | null;
 	pipelineText: string | null;
-	scanContext: ScanContext;
 }
 
 /** The values scan needs that do not depend on the provider or the members. */
