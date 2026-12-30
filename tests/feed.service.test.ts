@@ -146,6 +146,44 @@ describe("fillFeed", () => {
 		expect(await feedIds(store)).toEqual(["middle", "newest"]);
 	});
 
+	it("inserts a fill batch in one call and loads its offers in one lookup", async () => {
+		const { store } = testStore();
+		await seed(store, POOL);
+		const calls = { inserts: 0, lookups: 0, single: 0 };
+		const counting: ReturnType<typeof createSqliteStore> = {
+			...store,
+			addFeedEntries: async (entries) => {
+				calls.inserts += 1;
+				return store.addFeedEntries(entries);
+			},
+			findOffers: async (ids) => {
+				calls.lookups += 1;
+				return store.findOffers(ids);
+			},
+			addToFeed: async (entry) => {
+				calls.single += 1;
+				return store.addToFeed(entry);
+			},
+		};
+		const emitted: unknown[] = [];
+		const bus: EventBus = {
+			on() {},
+			async emit(_event, payload) {
+				emitted.push(payload);
+			},
+		};
+		const settings = profile({ feed: { target: 3, batch: 3 } });
+		const result = await fillFeed(
+			fillRequest(counting, { events: bus, profile: settings }),
+		);
+		expect(result.added).toBe(3);
+		expect(calls).toEqual({ inserts: 1, lookups: 1, single: 0 });
+		expect(emitted).toHaveLength(3);
+		expect(emitted[0]).toMatchObject({
+			offer: { id: "newest", versions: [] },
+		});
+	});
+
 	it("skips judged offers and resumes below the cursor", async () => {
 		const { store } = testStore();
 		await seed(store, POOL);

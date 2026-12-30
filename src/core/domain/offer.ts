@@ -4,8 +4,8 @@ export const MARKETS = ["rent", "buy"] as const;
 /** Rent or buy. */
 export type Market = (typeof MARKETS)[number];
 
-/** A market sighting of a dwelling. Aggregate root. Identity is provider plus listing id. */
-export interface Offer {
+/** Offer facts without its version history. What filters and pool reads need. */
+export interface OfferFacts {
 	id: string;
 	dwellingId: string;
 	provider: string;
@@ -17,6 +17,10 @@ export interface Offer {
 	description: string;
 	postedAt?: string;
 	fetchedAt: string;
+}
+
+/** A market sighting of a dwelling. Aggregate root. Identity is provider plus listing id. */
+export interface Offer extends OfferFacts {
 	versions: OfferVersion[];
 }
 

@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import type { CountryPack } from "../domain/country-pack.js";
+import type { Decision } from "../domain/decision.js";
 import {
 	createDwelling,
+	type Attributes,
 	type Dwelling,
 	type NewDwelling,
 } from "../domain/dwelling.js";
@@ -17,7 +19,11 @@ import type { FetchContext, ProviderPort } from "../ports/provider.port.js";
 import type {
 	DeadLetterEntry,
 	OfferStorePort,
+	PoolEntryRecord,
 	RunStats,
+	ScanBatchWrite,
+	ScanVerdict,
+	StoredPoolEntry,
 } from "../ports/store.port.js";
 import type { Profile } from "../schemas/profile.js";
 import { runFilters, type FilterStage } from "./pipeline.service.js";
@@ -63,6 +69,7 @@ interface PoolPhase {
 const EMPTY_RESULT: ScanResult = { fetched: 0, stored: 0, deadLettered: 0 };
 const EMPTY_PHASE: PoolPhase = { result: EMPTY_RESULT, pooled: [] };
 const FETCH_TIMEOUT_MS = 60_000;
+const SCAN_BATCH_SIZE = 100;
 
 /** Fetches each provider into the pool, then builds the member's feed from what the scan pooled. */
 export function scan(dependencies: ScanDependencies): Promise<ScanResult> {
@@ -115,70 +122,391 @@ async function foldRecords(
 ): Promise<PoolPhase> {
 	const pooled: PooledOffer[] = [];
 	let result = EMPTY_RESULT;
-	for await (const record of provider.fetch({}, wiring.fetch)) {
-		const outcome = await storeRecord({ record, provider, runId, wiring });
-		result = addResults(result, outcomeResult(outcome));
-		if (outcome.kind === "pooled") pooled.push(outcome.pooled);
+	for await (const records of batches(
+		provider.fetch({}, wiring.fetch),
+		SCAN_BATCH_SIZE,
+	)) {
+		const outcome = await storeBatch({ records, provider, runId, wiring });
+		result = addResults(result, outcome.result);
+		pooled.push(...outcome.pooled);
 	}
 	return { result, pooled };
 }
 
-interface RecordJob {
-	record: unknown;
+/** Groups a provider stream into fixed-size batches. */
+async function* batches<T>(
+	source: AsyncIterable<T>,
+	size: number,
+): AsyncIterable<T[]> {
+	let current: T[] = [];
+	for await (const item of source) {
+		current.push(item);
+		if (current.length >= size) {
+			yield current;
+			current = [];
+		}
+	}
+	if (current.length > 0) yield current;
+}
+
+interface BatchJob {
+	records: unknown[];
 	provider: ProviderPort;
 	runId: string;
 	wiring: ScanWiring;
 }
 
-type RecordOutcome =
-	| { kind: "stored" }
-	| { kind: "deadLettered" }
-	| { kind: "pooled"; pooled: PooledOffer };
-
-async function storeRecord(job: RecordJob): Promise<RecordOutcome> {
-	try {
-		return await tryStore(job);
-	} catch (error) {
-		await job.wiring.store.recordDeadLetter(
-			deadLetterEntry({ ...job, error }),
-		);
-		return { kind: "deadLettered" };
-	}
+/** A normalized record whose facts are ready for the batch lookups. */
+interface PreparedRecord {
+	record: unknown;
+	fetchedAt: string;
+	dwelling: NewDwelling;
+	attributes: Attributes;
+	addressKey: string;
+	offer: NewOffer;
 }
 
-async function tryStore(job: RecordJob): Promise<RecordOutcome> {
-	const { record, provider, runId, wiring } = job;
-	const { store, pack, clock } = wiring;
+interface PreparedBatch {
+	records: PreparedRecord[];
+	deadLetters: DeadLetterEntry[];
+}
+
+interface BatchOutcome {
+	result: ScanResult;
+	pooled: PooledOffer[];
+}
+
+interface ExistingRecords {
+	dwellingsByKey: Map<string, Dwelling>;
+	offersByListing: Map<string, Offer>;
+}
+
+interface ResolvedRecord {
+	dwelling: Dwelling;
+	writeDwelling: boolean;
+	offer: Offer;
+	writeOffer: boolean;
+	changed: boolean;
+	verdicts: ScanVerdict[];
+	passed: boolean;
+	enteredAt: string;
+}
+
+interface BatchWrites {
+	dwellings: Map<string, Dwelling>;
+	offers: Map<string, Offer>;
+	verdicts: ScanVerdict[];
+	pool: PoolEntryRecord[];
+}
+
+interface ResolvedBatch {
+	writes: BatchWrites;
+	candidates: PooledOffer[];
+}
+
+type CommitResult =
+	| { ok: true; enteredAt: Map<string, string> }
+	| { ok: false; deadLetters: DeadLetterEntry[] };
+
+async function storeBatch(job: BatchJob): Promise<BatchOutcome> {
+	const prepared = prepareBatch(job);
+	const resolved =
+		prepared.records.length === 0
+			? emptyResolvedBatch()
+			: await resolveBatch(job, prepared.records);
+	const commit = await commitBatch(job, prepared.records, resolved.writes);
+	const deadLetters = [
+		...prepared.deadLetters,
+		...(commit.ok ? [] : commit.deadLetters),
+	];
+	await saveDeadLetters(job.wiring.store, deadLetters);
+	return {
+		result: {
+			fetched: job.records.length,
+			stored: commit.ok ? prepared.records.length : 0,
+			deadLettered: deadLetters.length,
+		},
+		pooled: commit.ok
+			? attachEnteredAt(resolved.candidates, commit.enteredAt)
+			: [],
+	};
+}
+
+function prepareBatch(job: BatchJob): PreparedBatch {
+	const records: PreparedRecord[] = [];
+	const deadLetters: DeadLetterEntry[] = [];
+	for (const record of job.records) {
+		try {
+			records.push(prepareRecord(record, job.wiring));
+		} catch (error) {
+			deadLetters.push(deadLetterEntry({ ...job, record, error }));
+		}
+	}
+	return { records, deadLetters };
+}
+
+function prepareRecord(record: unknown, wiring: ScanWiring): PreparedRecord {
+	const { pack, clock } = wiring;
 	const fetchedAt = clock.now();
 	const normalized = normalizeListing({ listing: record, pack, fetchedAt });
-	const dwelling = await resolveDwelling(normalized.dwelling, wiring);
-	const resolved = await resolveOffer({
+	const attributes = pack.attributeSchema.parse(
+		normalized.dwelling.attributes,
+	);
+	const addressKey = pack.addressKey(normalized.dwelling.address, attributes);
+	return {
+		record,
+		fetchedAt,
+		dwelling: normalized.dwelling,
+		attributes,
+		addressKey,
+		offer: normalized.offer,
+	};
+}
+
+async function resolveBatch(
+	job: BatchJob,
+	records: PreparedRecord[],
+): Promise<ResolvedBatch> {
+	const existing = await loadExisting(job, records);
+	return collectBatch(resolveRecords(job, records, existing));
+}
+
+async function loadExisting(
+	job: BatchJob,
+	records: PreparedRecord[],
+): Promise<ExistingRecords> {
+	const { store } = job.wiring;
+	const addressKeys = records.map((entry) => entry.addressKey);
+	const listingIds = records.map((entry) => entry.offer.listingId);
+	return {
+		dwellingsByKey: byKey(
+			await store.findDwellingsByAddressKeys(addressKeys),
+			(dwelling) => dwelling.addressKey,
+		),
+		offersByListing: byKey(
+			await store.findOffersByListing(job.provider.id, listingIds),
+			(offer) => offer.listingId,
+		),
+	};
+}
+
+function byKey<T>(items: T[], keyOf: (item: T) => string): Map<string, T> {
+	return new Map(items.map((item) => [keyOf(item), item]));
+}
+
+function resolveRecords(
+	job: BatchJob,
+	records: PreparedRecord[],
+	existing: ExistingRecords,
+): ResolvedRecord[] {
+	const resolved: ResolvedRecord[] = [];
+	for (const entry of records) {
+		const record = resolveRecord({
+			entry,
+			provider: job.provider,
+			existing,
+			wiring: job.wiring,
+		});
+		registerRecord(existing, entry, record);
+		resolved.push(record);
+	}
+	return resolved;
+}
+
+function registerRecord(
+	existing: ExistingRecords,
+	entry: PreparedRecord,
+	record: ResolvedRecord,
+): void {
+	existing.dwellingsByKey.set(entry.addressKey, record.dwelling);
+	existing.offersByListing.set(entry.offer.listingId, record.offer);
+}
+
+interface ResolveJob {
+	entry: PreparedRecord;
+	provider: ProviderPort;
+	existing: ExistingRecords;
+	wiring: ScanWiring;
+}
+
+function resolveRecord(job: ResolveJob): ResolvedRecord {
+	const { entry, provider, existing, wiring } = job;
+	const residence = resolveDwelling(entry, existing, wiring);
+	const resolved = resolveOffer({
 		provider,
-		newOffer: normalized.offer,
-		dwellingId: dwelling.id,
-		payload: record,
-		wiring,
+		newOffer: entry.offer,
+		dwellingId: residence.dwelling.id,
+		payload: entry.record,
+		existing: existing.offersByListing.get(entry.offer.listingId) ?? null,
+		fetchedAt: entry.fetchedAt,
 	});
-	const pool = judgePool({
+	const judged = judgePool({
 		offer: resolved.offer,
-		dwelling,
+		dwelling: residence.dwelling,
 		resolved,
 		wiring,
 	});
-	await store.saveDwelling(dwelling);
-	await store.saveOffer(resolved.offer);
-	await recordVerdicts(store, resolved.offer.id, runId, pool.verdicts);
-	if (!pool.passed) return { kind: "stored" };
-	const enteredAt = await store.addToPool(resolved.offer.id, fetchedAt);
 	return {
-		kind: "pooled",
-		pooled: {
-			offer: resolved.offer,
-			dwelling,
-			enteredAt,
-			changed: resolved.changed,
-		},
+		dwelling: residence.dwelling,
+		writeDwelling: residence.isNew || residence.changed,
+		offer: resolved.offer,
+		writeOffer: resolved.isNew || resolved.changed,
+		changed: resolved.changed,
+		verdicts: verdictRecords(resolved.offer.id, judged.verdicts),
+		passed: judged.passed,
+		enteredAt: entry.fetchedAt,
 	};
+}
+
+interface ResolvedDwelling {
+	dwelling: Dwelling;
+	isNew: boolean;
+	changed: boolean;
+}
+
+function resolveDwelling(
+	entry: PreparedRecord,
+	existing: ExistingRecords,
+	wiring: ScanWiring,
+): ResolvedDwelling {
+	const stored = existing.dwellingsByKey.get(entry.addressKey) ?? null;
+	const dwelling = createDwelling(
+		{
+			...entry.dwelling,
+			attributes: entry.attributes,
+			id: stored?.id ?? crypto.randomUUID(),
+		},
+		wiring.pack,
+	);
+	return {
+		dwelling,
+		isNew: stored === null,
+		changed: stored !== null && !sameDwelling(stored, dwelling),
+	};
+}
+
+/** True when two dwellings carry the same facts. Object key order is ignored. */
+function sameDwelling(left: Dwelling, right: Dwelling): boolean {
+	return stableJson(left) === stableJson(right);
+}
+
+function stableJson(value: unknown): string {
+	if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+	if (typeof value === "object" && value !== null) {
+		const entries = Object.entries(value)
+			.filter(([, item]) => item !== undefined)
+			.sort(([left], [right]) =>
+				left < right ? -1 : left > right ? 1 : 0,
+			)
+			.map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`);
+		return `{${entries.join(",")}}`;
+	}
+	return JSON.stringify(value) ?? "undefined";
+}
+
+function collectBatch(records: ResolvedRecord[]): ResolvedBatch {
+	const writes = emptyWrites();
+	const candidates: PooledOffer[] = [];
+	for (const record of records) {
+		queueWrites(writes, record);
+		const candidate = pooledCandidate(record);
+		if (candidate === undefined) continue;
+		candidates.push(candidate);
+		writes.pool.push({
+			offerId: record.offer.id,
+			enteredAt: record.enteredAt,
+		});
+	}
+	return { writes, candidates };
+}
+
+function queueWrites(writes: BatchWrites, record: ResolvedRecord): void {
+	if (record.writeDwelling)
+		writes.dwellings.set(record.dwelling.id, record.dwelling);
+	if (record.writeOffer) writes.offers.set(record.offer.id, record.offer);
+	writes.verdicts.push(...record.verdicts);
+}
+
+function pooledCandidate(record: ResolvedRecord): PooledOffer | undefined {
+	if (!record.passed) return undefined;
+	return {
+		offer: record.offer,
+		dwelling: record.dwelling,
+		enteredAt: record.enteredAt,
+		changed: record.changed,
+	};
+}
+
+function emptyWrites(): BatchWrites {
+	return {
+		dwellings: new Map(),
+		offers: new Map(),
+		verdicts: [],
+		pool: [],
+	};
+}
+
+function emptyResolvedBatch(): ResolvedBatch {
+	return { writes: emptyWrites(), candidates: [] };
+}
+
+async function commitBatch(
+	job: BatchJob,
+	records: PreparedRecord[],
+	writes: BatchWrites,
+): Promise<CommitResult> {
+	const batch = toScanBatchWrite(writes);
+	if (!hasWrites(batch)) return { ok: true, enteredAt: new Map() };
+	try {
+		const stored = await job.wiring.store.saveScanBatch(job.runId, batch);
+		return { ok: true, enteredAt: storedEnteredAt(stored) };
+	} catch (error) {
+		return {
+			ok: false,
+			deadLetters: records.map((entry) =>
+				deadLetterEntry({ ...job, record: entry.record, error }),
+			),
+		};
+	}
+}
+
+function toScanBatchWrite(writes: BatchWrites): ScanBatchWrite {
+	return {
+		dwellings: [...writes.dwellings.values()],
+		offers: [...writes.offers.values()],
+		verdicts: writes.verdicts,
+		pool: writes.pool,
+	};
+}
+
+function storedEnteredAt(stored: StoredPoolEntry[]): Map<string, string> {
+	return new Map(stored.map((entry) => [entry.offerId, entry.enteredAt]));
+}
+
+function attachEnteredAt(
+	candidates: PooledOffer[],
+	enteredAt: Map<string, string>,
+): PooledOffer[] {
+	return candidates.map((candidate) => ({
+		...candidate,
+		enteredAt: enteredAt.get(candidate.offer.id) ?? candidate.enteredAt,
+	}));
+}
+
+function hasWrites(batch: ScanBatchWrite): boolean {
+	return (
+		batch.dwellings.length > 0 ||
+		batch.offers.length > 0 ||
+		batch.verdicts.length > 0 ||
+		batch.pool.length > 0
+	);
+}
+
+async function saveDeadLetters(
+	store: OfferStorePort,
+	deadLetters: DeadLetterEntry[],
+): Promise<void> {
+	for (const entry of deadLetters) await store.recordDeadLetter(entry);
 }
 
 interface PoolJob {
@@ -207,80 +535,109 @@ function judgePool(job: PoolJob): PoolOutcome {
 	return { verdicts: run.verdicts, passed: run.passed };
 }
 
+function verdictRecords(offerId: string, verdicts: Verdict[]): ScanVerdict[] {
+	return verdicts.map((verdict) => ({ offerId, verdict }));
+}
+
 /** Adds each pooled offer to every member's feed when their profile lets it through. */
 async function buildFeed(
 	wiring: ScanWiring,
 	pooled: PooledOffer[],
 ): Promise<void> {
 	for (const member of wiring.members)
-		for (const entry of pooled)
-			await placeInFeed({ entry, member, wiring });
+		await buildMemberFeed({ member, pooled, wiring });
 }
 
-interface PlaceInFeedJob {
-	entry: PooledOffer;
+interface MemberFeedJob {
 	member: FeedMember;
+	pooled: PooledOffer[];
 	wiring: ScanWiring;
 }
 
-async function placeInFeed(job: PlaceInFeedJob): Promise<void> {
-	const { entry, member, wiring } = job;
-	const { offer, dwelling, enteredAt, changed } = entry;
-	const existing = await wiring.store.findFeedEntry(
-		member.memberId,
-		offer.id,
+type FeedEvent =
+	| { kind: "passed"; offer: Offer; feed: FeedEntry }
+	| { kind: "updated"; offer: Offer; feed: FeedEntry; decision?: Decision };
+
+/** Builds one member's feed from the pooled offers with fixed lookups and one insert. */
+async function buildMemberFeed(job: MemberFeedJob): Promise<void> {
+	const { member, pooled, wiring } = job;
+	if (pooled.length === 0) return;
+	const { store } = wiring;
+	const offerIds = pooled.map((entry) => entry.offer.id);
+	const existing = mapByOfferId(
+		await store.findFeedEntries(member.memberId, offerIds),
 	);
-	if (existing !== null) {
-		if (changed)
-			await publishUpdate({ offer, feed: existing, member, wiring });
-		return;
+	const changedIds = pooled
+		.filter((entry) => entry.changed && existing.has(entry.offer.id))
+		.map((entry) => entry.offer.id);
+	const decisions =
+		changedIds.length === 0
+			? new Map<string, Decision>()
+			: mapByOfferId(
+					await store.findDecisions(member.memberId, changedIds),
+				);
+	const additions: FeedEntry[] = [];
+	const events: FeedEvent[] = [];
+	for (const entry of pooled) {
+		const feed = existing.get(entry.offer.id);
+		if (feed !== undefined) {
+			if (entry.changed) {
+				const decision = decisions.get(entry.offer.id);
+				events.push({
+					kind: "updated",
+					offer: entry.offer,
+					feed,
+					...(decision === undefined ? {} : { decision }),
+				});
+			}
+			continue;
+		}
+		const run = runFilters(wiring.filters, {
+			offer: entry.offer,
+			dwelling: entry.dwelling,
+			profile: member.profile,
+			comparables: [],
+		});
+		if (!run.passed) continue;
+		const added = feedEntryFor(entry, member);
+		additions.push(added);
+		events.push({ kind: "passed", offer: entry.offer, feed: added });
 	}
-	const run = runFilters(wiring.filters, {
-		offer,
-		dwelling,
-		profile: member.profile,
-		comparables: [],
-	});
-	if (run.passed)
-		await publishFeedEntry({ offer, enteredAt, member, wiring });
+	if (additions.length > 0) await store.addFeedEntries(additions);
+	for (const event of events) await emitFeedEvent(event, wiring);
 }
 
-async function publishFeedEntry(job: {
-	offer: Offer;
-	enteredAt: string;
-	member: FeedMember;
-	wiring: ScanWiring;
-}): Promise<void> {
-	const { offer, enteredAt, member, wiring } = job;
-	const entry: FeedEntry = {
+function mapByOfferId<T extends { offerId: string }>(
+	items: T[],
+): Map<string, T> {
+	return new Map(items.map((item) => [item.offerId, item]));
+}
+
+function feedEntryFor(entry: PooledOffer, member: FeedMember): FeedEntry {
+	return {
 		memberId: member.memberId,
-		offerId: offer.id,
-		addedAt: enteredAt,
+		offerId: entry.offer.id,
+		addedAt: entry.enteredAt,
 		state: member.profile.gate ? "to-evaluate" : "accepted",
 	};
-	await wiring.store.addToFeed(entry);
-	await wiring.events.emit("offer.passed", { offer, feed: entry });
 }
 
-async function publishUpdate(job: {
-	offer: Offer;
-	feed: FeedEntry;
-	member: FeedMember;
-	wiring: ScanWiring;
-}): Promise<void> {
-	const { offer, feed, member, wiring } = job;
-	const decision = await wiring.store.findDecision(member.memberId, offer.id);
+async function emitFeedEvent(
+	event: FeedEvent,
+	wiring: ScanWiring,
+): Promise<void> {
+	if (event.kind === "passed") {
+		await wiring.events.emit("offer.passed", {
+			offer: event.offer,
+			feed: event.feed,
+		});
+		return;
+	}
 	await wiring.events.emit("offer.updated", {
-		offer,
-		feed,
-		...(decision === null ? {} : { decision }),
+		offer: event.offer,
+		feed: event.feed,
+		...(event.decision === undefined ? {} : { decision: event.decision }),
 	});
-}
-
-function outcomeResult(outcome: RecordOutcome): ScanResult {
-	if (outcome.kind === "deadLettered")
-		return { fetched: 1, stored: 0, deadLettered: 1 };
-	return { fetched: 1, stored: 1, deadLettered: 0 };
 }
 
 function mergePhases(left: PoolPhase, right: PoolPhase): PoolPhase {
@@ -290,34 +647,13 @@ function mergePhases(left: PoolPhase, right: PoolPhase): PoolPhase {
 	};
 }
 
-async function recordVerdicts(
-	store: OfferStorePort,
-	offerId: string,
-	runId: string,
-	verdicts: Verdict[],
-): Promise<void> {
-	for (const verdict of verdicts)
-		await store.recordVerdict(offerId, runId, verdict);
-}
-
-async function resolveDwelling(
-	newDwelling: NewDwelling,
-	wiring: ScanWiring,
-): Promise<Dwelling> {
-	const { store, pack } = wiring;
-	const attributes = pack.attributeSchema.parse(newDwelling.attributes);
-	const addressKey = pack.addressKey(newDwelling.address, attributes);
-	const existing = await store.findDwellingByAddressKey(addressKey);
-	const id = existing?.id ?? crypto.randomUUID();
-	return createDwelling({ ...newDwelling, attributes, id }, pack);
-}
-
 interface OfferJob {
 	provider: ProviderPort;
 	newOffer: NewOffer;
 	dwellingId: string;
 	payload: unknown;
-	wiring: ScanWiring;
+	existing: Offer | null;
+	fetchedAt: string;
 }
 
 interface ResolvedOffer {
@@ -326,13 +662,9 @@ interface ResolvedOffer {
 	isNew: boolean;
 }
 
-async function resolveOffer(job: OfferJob): Promise<ResolvedOffer> {
-	const { provider, newOffer, dwellingId, payload, wiring } = job;
-	const { store } = wiring;
-	const existing = await store.findOfferByListing(
-		provider.id,
-		newOffer.listingId,
-	);
+function resolveOffer(job: OfferJob): ResolvedOffer {
+	const { provider, newOffer, dwellingId, payload, existing, fetchedAt } =
+		job;
 	return {
 		offer: {
 			id: existing?.id ?? crypto.randomUUID(),
@@ -345,7 +677,7 @@ async function resolveOffer(job: OfferJob): Promise<ResolvedOffer> {
 			images: newOffer.images,
 			description: newOffer.description,
 			postedAt: newOffer.postedAt,
-			fetchedAt: newOffer.fetchedAt,
+			fetchedAt,
 			versions: nextVersions({ existing, newOffer, payload }),
 		},
 		changed: existing !== null && hasChanged(existing, newOffer),
@@ -403,13 +735,13 @@ interface DeadLetterJob {
 }
 
 function deadLetterEntry(job: DeadLetterJob): DeadLetterEntry {
-	const { clock } = job.wiring;
+	const { record, provider, runId, wiring, error } = job;
 	return {
-		runId: job.runId,
-		provider: job.provider.id,
-		payload: job.record,
-		error: errorMessage(job.error),
-		receivedAt: clock.now(),
+		runId,
+		provider: provider.id,
+		payload: record,
+		error: errorMessage(error),
+		receivedAt: wiring.clock.now(),
 	};
 }
 

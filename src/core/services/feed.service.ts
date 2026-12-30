@@ -1,5 +1,5 @@
 import type { FeedCursor, FeedEntry } from "../domain/feed.js";
-import type { Offer } from "../domain/offer.js";
+import type { Offer, OfferFacts } from "../domain/offer.js";
 import type { FeedFillResult, FeedStatus } from "../ports/application.port.js";
 import type { EventBus } from "../ports/event-bus.port.js";
 import type { OfferStorePort, PoolCandidate } from "../ports/store.port.js";
@@ -120,22 +120,28 @@ interface FillOutcome {
 async function addCandidates(
 	input: AddCandidatesRequest,
 ): Promise<FillOutcome> {
+	const { candidates, request, target, unjudged } = input;
+	const entries: FeedEntry[] = [];
+	const offers = new Map<string, OfferFacts>();
 	let added = 0;
 	let cursor: FeedCursor | null = null;
-	for (const candidate of input.candidates) {
-		cursor = cursorOf(input.request.memberId, candidate);
-		if (!(await addIfEligible(candidate, input.request))) continue;
+	let reachedTarget = false;
+	for (const candidate of candidates) {
+		cursor = cursorOf(request.memberId, candidate);
+		if (!eligible(candidate, request)) continue;
+		entries.push(entryFor(candidate, request));
+		offers.set(candidate.offer.id, candidate.offer);
 		added += 1;
-		if (input.unjudged + added >= input.target)
-			return { added, cursor, reachedTarget: true };
+		if (unjudged + added >= target) {
+			reachedTarget = true;
+			break;
+		}
 	}
-	return { added, cursor, reachedTarget: false };
+	if (entries.length > 0) await publishEntries(request, entries, offers);
+	return { added, cursor, reachedTarget };
 }
 
-async function addIfEligible(
-	candidate: PoolCandidate,
-	request: FillFeedRequest,
-): Promise<boolean> {
+function eligible(candidate: PoolCandidate, request: FillFeedRequest): boolean {
 	if (candidate.marketStatus !== undefined) return false;
 	if (candidate.inFeed) return false;
 	const run = runFilters(request.filters, {
@@ -144,13 +150,50 @@ async function addIfEligible(
 		profile: request.profile,
 		comparables: [],
 	});
-	if (!run.passed) return false;
-	await addFeedEntry({
-		offer: candidate.offer,
+	return run.passed;
+}
+
+function entryFor(
+	candidate: PoolCandidate,
+	request: FillFeedRequest,
+): FeedEntry {
+	return {
+		memberId: request.memberId,
+		offerId: candidate.offer.id,
 		addedAt: candidate.enteredAt,
-		request,
-	});
-	return true;
+		state: request.profile.gate ? "to-evaluate" : "accepted",
+	};
+}
+
+async function publishEntries(
+	request: FillFeedRequest,
+	entries: FeedEntry[],
+	offers: Map<string, OfferFacts>,
+): Promise<void> {
+	await request.store.addFeedEntries(entries);
+	const full = new Map(
+		(
+			await request.store.findOffers(
+				entries.map((entry) => entry.offerId),
+			)
+		).map((offer) => [offer.id, offer]),
+	);
+	for (const entry of entries) {
+		const offer = fullOffer(entry.offerId, full, offers);
+		if (offer === undefined) continue;
+		await request.events.emit("offer.passed", { offer, feed: entry });
+	}
+}
+
+function fullOffer(
+	id: string,
+	full: Map<string, Offer>,
+	facts: Map<string, OfferFacts>,
+): Offer | undefined {
+	const loaded = full.get(id);
+	if (loaded !== undefined) return loaded;
+	const known = facts.get(id);
+	return known === undefined ? undefined : { ...known, versions: [] };
 }
 
 function cursorOf(memberId: string, candidate: PoolCandidate): FeedCursor {
@@ -159,22 +202,4 @@ function cursorOf(memberId: string, candidate: PoolCandidate): FeedCursor {
 		enteredAt: candidate.enteredAt,
 		offerId: candidate.offer.id,
 	};
-}
-
-interface AddFeedEntryRequest {
-	offer: Offer;
-	addedAt: string;
-	request: FillFeedRequest;
-}
-
-async function addFeedEntry(job: AddFeedEntryRequest): Promise<void> {
-	const { offer, addedAt, request } = job;
-	const entry: FeedEntry = {
-		memberId: request.memberId,
-		offerId: offer.id,
-		addedAt,
-		state: request.profile.gate ? "to-evaluate" : "accepted",
-	};
-	await request.store.addToFeed(entry);
-	await request.events.emit("offer.passed", { offer, feed: entry });
 }

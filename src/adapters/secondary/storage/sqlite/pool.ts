@@ -1,14 +1,16 @@
 import type Database from "better-sqlite3";
 import { MARKET_STATUSES } from "../../../../core/domain/decision.js";
-import type { Offer, OfferVersion } from "../../../../core/domain/offer.js";
+import type { OfferFacts } from "../../../../core/domain/offer.js";
 import type {
 	PoolBatchQuery,
 	PoolCandidate,
+	PoolEntryRecord,
+	StoredPoolEntry,
 } from "../../../../core/ports/store.port.js";
+import { chunks, placeholders } from "./batch.js";
 import { toDwelling } from "./dwelling.js";
 import type { TableDefinition } from "./migrate.js";
 import { toStoredOffer } from "./offer.js";
-import { listVersionsForOffers } from "./offer-version.js";
 import { parseEnum } from "./record.js";
 
 /** Pool table. The shared, durable set of offers that passed the pool filter. */
@@ -81,21 +83,50 @@ const BATCH_SQL = `SELECT ${SELECT_COLUMNS}
 	ORDER BY p.entered_at DESC, p.offer_id DESC
 	LIMIT ?`;
 
-/** Adds an offer to the pool and returns its stored entry time. */
+/** Adds an offer to the pool and returns its stored entry time in one statement. */
 export async function addToPool(
 	database: Database.Database,
 	offerId: string,
 	enteredAt: string,
 ): Promise<string> {
-	database
-		.prepare(
-			"INSERT OR IGNORE INTO pool (offer_id, entered_at) VALUES (?, ?)",
-		)
-		.run(offerId, enteredAt);
 	const row = database
-		.prepare("SELECT entered_at FROM pool WHERE offer_id = ?")
-		.get(offerId) as { entered_at: string };
+		.prepare(
+			`INSERT INTO pool (offer_id, entered_at) VALUES (?, ?)
+			ON CONFLICT(offer_id) DO UPDATE SET offer_id = excluded.offer_id
+			RETURNING entered_at`,
+		)
+		.get(offerId, enteredAt) as { entered_at: string } | undefined;
+	if (row === undefined)
+		throw new Error(`pool entry missing after insert: ${offerId}`);
 	return row.entered_at;
+}
+
+/** Adds pool entries idempotently and returns their stored entry times. */
+export function writePoolEntries(
+	database: Database.Database,
+	entries: PoolEntryRecord[],
+): StoredPoolEntry[] {
+	if (entries.length === 0) return [];
+	const insert = database.prepare(
+		"INSERT OR IGNORE INTO pool (offer_id, entered_at) VALUES (?, ?)",
+	);
+	for (const entry of entries) insert.run(entry.offerId, entry.enteredAt);
+	const ids = [...new Set(entries.map((entry) => entry.offerId))];
+	const stored: StoredPoolEntry[] = [];
+	for (const batch of chunks(ids, 500)) {
+		const rows = database
+			.prepare(
+				`SELECT offer_id, entered_at FROM pool WHERE offer_id IN (${placeholders(batch.length)})`,
+			)
+			.all(...batch) as Array<{ offer_id: string; entered_at: string }>;
+		stored.push(
+			...rows.map((row) => ({
+				offerId: row.offer_id,
+				enteredAt: row.entered_at,
+			})),
+		);
+	}
+	return stored;
 }
 
 /** Lists one bounded batch of pool candidates below a member's cursor. */
@@ -119,21 +150,11 @@ export async function listPoolBatch(
 						query.limit,
 					)
 	) as PoolJoinRow[];
-	const versions = listVersionsForOffers(
-		database,
-		rows.map((row) => row.id),
-	);
-	return rows.map((row) => toCandidate(row, versions));
+	return rows.map((row) => toCandidate(row));
 }
 
-function toCandidate(
-	row: PoolJoinRow,
-	versions: Map<string, OfferVersion[]>,
-): PoolCandidate {
-	const offer: Offer = {
-		...toStoredOffer(offerRecord(row)),
-		versions: versions.get(row.id) ?? [],
-	};
+function toCandidate(row: PoolJoinRow): PoolCandidate {
+	const offer: OfferFacts = toStoredOffer(offerRecord(row));
 	const marketStatus = parseMarketStatus(row.id, row.market_status);
 	return {
 		offer,

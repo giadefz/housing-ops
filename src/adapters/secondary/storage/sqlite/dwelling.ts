@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { z } from "zod";
+import { chunks, placeholders } from "./batch.js";
 import { LAYOUT_TYPES } from "../../../../core/domain/dwelling.js";
 import type {
 	Address,
@@ -111,10 +112,10 @@ export function toDwelling(record: unknown): Dwelling {
 }
 
 /** Persists a dwelling, replacing on id conflict. */
-export async function saveDwelling(
+export function writeDwelling(
 	database: Database.Database,
 	dwelling: Dwelling,
-): Promise<void> {
+): void {
 	const record = toRecord(dwelling);
 	database
 		.prepare(
@@ -138,6 +139,14 @@ export async function saveDwelling(
 		);
 }
 
+/** Persists a dwelling, replacing on id conflict. */
+export async function saveDwelling(
+	database: Database.Database,
+	dwelling: Dwelling,
+): Promise<void> {
+	writeDwelling(database, dwelling);
+}
+
 /** Finds a dwelling by normalized address key. Null when unknown. */
 export async function findDwellingByAddressKey(
 	database: Database.Database,
@@ -148,6 +157,27 @@ export async function findDwellingByAddressKey(
 		.get(addressKey);
 	if (record === undefined) return null;
 	return toDwelling(record);
+}
+
+/** Finds dwellings by normalized address keys. */
+export async function findDwellingsByAddressKeys(
+	database: Database.Database,
+	addressKeys: string[],
+): Promise<Dwelling[]> {
+	const dwellings: Dwelling[] = [];
+	for (const chunk of chunks(unique(addressKeys), 200)) {
+		const records: unknown[] = database
+			.prepare(
+				`SELECT * FROM dwellings WHERE address_key IN (${placeholders(chunk.length)})`,
+			)
+			.all(...chunk);
+		dwellings.push(...records.map((record) => toDwelling(record)));
+	}
+	return dwellings;
+}
+
+function unique(values: string[]): string[] {
+	return [...new Set(values)];
 }
 
 /** Finds a dwelling by id. Null when unknown. */

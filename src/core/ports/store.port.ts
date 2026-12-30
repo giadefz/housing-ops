@@ -8,7 +8,7 @@ import type {
 import type { Dwelling } from "../domain/dwelling.js";
 import type { FeedCursor, FeedEntry } from "../domain/feed.js";
 import type { Member } from "../domain/member.js";
-import type { Offer } from "../domain/offer.js";
+import type { Offer, OfferFacts } from "../domain/offer.js";
 import type { QueueView } from "../domain/queue.js";
 import type { Verdict } from "../domain/verdict.js";
 import type { Config } from "../schemas/config.js";
@@ -28,7 +28,7 @@ export interface FeedOffer {
 
 /** One pool row offered to a feed fill, with the member's judgment and feed membership. */
 export interface PoolCandidate {
-	offer: Offer;
+	offer: OfferFacts;
 	dwelling: Dwelling;
 	enteredAt: string;
 	marketStatus?: MarketStatus;
@@ -40,6 +40,32 @@ export interface PoolBatchQuery {
 	memberId: string;
 	cursor: FeedCursor | null;
 	limit: number;
+}
+
+/** One filter verdict on an offer during a scan run. */
+export interface ScanVerdict {
+	offerId: string;
+	verdict: Verdict;
+}
+
+/** One pool entry to add during a scan batch. */
+export interface PoolEntryRecord {
+	offerId: string;
+	enteredAt: string;
+}
+
+/** The writes one scan batch commits together. */
+export interface ScanBatchWrite {
+	dwellings: Dwelling[];
+	offers: Offer[];
+	verdicts: ScanVerdict[];
+	pool: PoolEntryRecord[];
+}
+
+/** Stored pool membership after a batch write: the first entered_at wins. */
+export interface StoredPoolEntry {
+	offerId: string;
+	enteredAt: string;
 }
 
 /** One queue entry. Compact by design: full payloads come from findOffer. */
@@ -96,7 +122,7 @@ export interface DeadLetterEntry {
 
 /** A stored offer together with its dwelling, for pipeline dry-runs. */
 export interface StoredOfferDetail {
-	offer: Offer;
+	offer: OfferFacts;
 	dwelling: Dwelling;
 }
 
@@ -130,7 +156,16 @@ export interface MarketOutcomeCommand {
 export interface OfferStorePort {
 	saveDwelling(dwelling: Dwelling): Promise<void>;
 	findDwellingByAddressKey(addressKey: string): Promise<Dwelling | null>;
+	findDwellingsByAddressKeys(addressKeys: string[]): Promise<Dwelling[]>;
 	saveOffer(offer: Offer): Promise<void>;
+	findOffersByListing(
+		provider: string,
+		listingIds: string[],
+	): Promise<Offer[]>;
+	saveScanBatch(
+		runId: string,
+		batch: ScanBatchWrite,
+	): Promise<StoredPoolEntry[]>;
 	readConfig(): Promise<Config | null>;
 	writeConfig(config: Config): Promise<void>;
 	readMemberProfile(memberId: string): Promise<Profile | null>;
@@ -138,7 +173,9 @@ export interface OfferStorePort {
 	listMembers(): Promise<Member[]>;
 	addToPool(offerId: string, enteredAt: string): Promise<string>;
 	addToFeed(entry: FeedEntry): Promise<void>;
+	addFeedEntries(entries: FeedEntry[]): Promise<void>;
 	findFeedEntry(memberId: string, offerId: string): Promise<FeedEntry | null>;
+	findFeedEntries(memberId: string, offerIds: string[]): Promise<FeedEntry[]>;
 	listFeedOffers(memberId: string, limit: number): Promise<FeedOffer[]>;
 	findFeedCursor(memberId: string): Promise<FeedCursor | null>;
 	saveFeedCursor(cursor: FeedCursor): Promise<void>;
@@ -149,11 +186,13 @@ export interface OfferStorePort {
 	countUnjudged(memberId: string): Promise<number>;
 	clearFeed(memberId: string): Promise<void>;
 	findOffer(id: string): Promise<Offer | null>;
+	findOffers(ids: string[]): Promise<Offer[]>;
 	findOfferByListing(
 		provider: string,
 		listingId: string,
 	): Promise<Offer | null>;
 	findDecision(memberId: string, offerId: string): Promise<Decision | null>;
+	findDecisions(memberId: string, offerIds: string[]): Promise<Decision[]>;
 	listDecisionsForOffer(offerId: string): Promise<Decision[]>;
 	saveDecision(decision: Decision): Promise<void>;
 	listMemberOffers(

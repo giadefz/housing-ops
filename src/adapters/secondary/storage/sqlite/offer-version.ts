@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { z } from "zod";
 import type { OfferVersion, Price } from "../../../../core/domain/offer.js";
 import type { TableDefinition } from "./migrate.js";
+import { chunks } from "./batch.js";
 import {
 	CorruptRecordError,
 	parseJson,
@@ -75,24 +76,40 @@ function toDomain(record: unknown): OfferVersion {
 	};
 }
 
-/** Inserts a version unless it already exists. */
-export function insertVersion(
+const VERSION_BATCH_ROWS = 100;
+
+/** Inserts versions unless they already exist, batching into one statement. */
+export function insertVersions(
 	database: Database.Database,
 	offerId: string,
-	version: OfferVersion,
+	versions: OfferVersion[],
 ): void {
-	const record = toRecord(offerId, version);
-	database
-		.prepare(
-			"INSERT OR IGNORE INTO offer_versions (offer_id, version, fetched_at, price, payload) VALUES (?, ?, ?, ?, ?)",
-		)
-		.run(
+	for (const batch of chunks(versions, VERSION_BATCH_ROWS))
+		insertVersionBatch(database, offerId, batch);
+}
+
+function insertVersionBatch(
+	database: Database.Database,
+	offerId: string,
+	versions: OfferVersion[],
+): void {
+	if (versions.length === 0) return;
+	const rows = versions.map(() => "(?, ?, ?, ?, ?)").join(", ");
+	const values = versions.flatMap((version) => {
+		const record = toRecord(offerId, version);
+		return [
 			record.offer_id,
 			record.version,
 			record.fetched_at,
 			record.price,
 			record.payload,
-		);
+		];
+	});
+	database
+		.prepare(
+			`INSERT OR IGNORE INTO offer_versions (offer_id, version, fetched_at, price, payload) VALUES ${rows}`,
+		)
+		.run(...values);
 }
 
 /** Lists an offer's versions in order. */

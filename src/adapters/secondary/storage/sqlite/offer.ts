@@ -3,7 +3,12 @@ import { z } from "zod";
 import { MARKETS } from "../../../../core/domain/offer.js";
 import type { Offer, Price } from "../../../../core/domain/offer.js";
 import type { TableDefinition } from "./migrate.js";
-import { insertVersion, listVersions } from "./offer-version.js";
+import { chunks, placeholders } from "./batch.js";
+import {
+	insertVersions,
+	listVersions,
+	listVersionsForOffers,
+} from "./offer-version.js";
 import {
 	CorruptRecordError,
 	parseEnum,
@@ -100,8 +105,7 @@ export function toStoredOffer(record: unknown): StoredOffer {
 /** Writes an offer record and any new versions. Re-writing is idempotent. */
 export function writeOffer(database: Database.Database, offer: Offer): void {
 	upsertOfferRecord(database, offer);
-	for (const version of offer.versions)
-		insertVersion(database, offer.id, version);
+	insertVersions(database, offer.id, offer.versions);
 }
 
 /** Persists an offer and any new versions in one transaction. */
@@ -155,6 +159,34 @@ function assembleOffer(database: Database.Database, base: StoredOffer): Offer {
 	return { ...base, versions: listVersions(database, base.id) };
 }
 
+/** Finds offers by id, with their versions. */
+export async function findOffers(
+	database: Database.Database,
+	ids: string[],
+): Promise<Offer[]> {
+	const unique = [...new Set(ids)];
+	if (unique.length === 0) return [];
+	const records: unknown[] = [];
+	for (const batch of chunks(unique, 200)) {
+		records.push(
+			...database
+				.prepare(
+					`SELECT * FROM offers WHERE id IN (${placeholders(batch.length)})`,
+				)
+				.all(...batch),
+		);
+	}
+	const stored = records.map((record) => toStoredOffer(record));
+	const versions = listVersionsForOffers(
+		database,
+		stored.map((offer) => offer.id),
+	);
+	return stored.map((offer) => ({
+		...offer,
+		versions: versions.get(offer.id) ?? [],
+	}));
+}
+
 /** Resolves an offer by provider and listing id. Null when unknown. */
 export async function findOfferByListing(
 	database: Database.Database,
@@ -166,6 +198,35 @@ export async function findOfferByListing(
 		.get(provider, listingId);
 	if (!hasId(record)) return null;
 	return findOffer(database, record.id);
+}
+
+/** Finds offers by provider and listing ids, with their versions. */
+export async function findOffersByListing(
+	database: Database.Database,
+	provider: string,
+	listingIds: string[],
+): Promise<Offer[]> {
+	const unique = [...new Set(listingIds)];
+	if (unique.length === 0) return [];
+	const records: unknown[] = [];
+	for (const batch of chunks(unique, 200)) {
+		records.push(
+			...database
+				.prepare(
+					`SELECT * FROM offers WHERE provider = ? AND listing_id IN (${placeholders(batch.length)})`,
+				)
+				.all(provider, ...batch),
+		);
+	}
+	const stored = records.map((record) => toStoredOffer(record));
+	const versions = listVersionsForOffers(
+		database,
+		stored.map((offer) => offer.id),
+	);
+	return stored.map((offer) => ({
+		...offer,
+		versions: versions.get(offer.id) ?? [],
+	}));
 }
 
 function hasId(record: unknown): record is { id: string } {

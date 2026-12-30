@@ -1,5 +1,5 @@
 import type { Dwelling } from "../domain/dwelling.js";
-import type { Offer } from "../domain/offer.js";
+import type { OfferFacts } from "../domain/offer.js";
 import type { FilterCheckResult } from "../ports/application.port.js";
 import type { FilterPort } from "../ports/filter.port.js";
 import type { Profile } from "../schemas/profile.js";
@@ -7,7 +7,7 @@ import type { Profile } from "../schemas/profile.js";
 export interface FilterCheckInput {
 	filter: FilterPort;
 	profile: Profile;
-	samples: Array<{ offer: Offer; dwelling: Dwelling }>;
+	samples: Array<{ offer: OfferFacts; dwelling: Dwelling }>;
 	exampleLimit: number;
 }
 
@@ -28,7 +28,7 @@ interface Example {
 function decide(
 	filter: FilterPort,
 	profile: Profile,
-	sample: { offer: Offer; dwelling: Dwelling },
+	sample: { offer: OfferFacts; dwelling: Dwelling },
 ): Example {
 	const decision = filter.evaluate({
 		offer: sample.offer,

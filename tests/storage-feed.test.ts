@@ -168,7 +168,7 @@ describe("listPoolBatch", () => {
 		expect(byId.get("o1")?.marketStatus).toBeUndefined();
 		expect(byId.get("o1")?.inFeed).toBe(true);
 		expect(byId.get("o2")?.inFeed).toBe(false);
-		expect(byId.get("o2")?.offer.versions).toHaveLength(1);
+		expect("versions" in (byId.get("o2")?.offer ?? {})).toBe(false);
 		expect(byId.get("o2")?.dwelling.address.freeText).toBe(
 			"12 Main Street, Dublin 8",
 		);

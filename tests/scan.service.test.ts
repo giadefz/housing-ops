@@ -10,6 +10,7 @@ import {
 	openStore,
 } from "../src/adapters/secondary/storage/sqlite/store.js";
 import { findDecision } from "../src/adapters/secondary/storage/sqlite/decision.js";
+import { findDwellingById } from "../src/adapters/secondary/storage/sqlite/dwelling.js";
 import { saveMember } from "../src/adapters/secondary/storage/sqlite/member.js";
 import { findOfferByListing } from "../src/adapters/secondary/storage/sqlite/offer.js";
 import { irelandPack } from "../src/countries/ie/pack.js";
@@ -28,6 +29,7 @@ import type {
 	FetchContext,
 	ProviderPort,
 } from "../src/core/ports/provider.port.js";
+import type { OfferStorePort } from "../src/core/ports/store.port.js";
 import type { Profile } from "../src/core/schemas/profile.js";
 import type { FilterStage } from "../src/core/services/pipeline.service.js";
 import { scan } from "../src/core/services/scan.service.js";
@@ -125,6 +127,27 @@ async function feedStateForMember(
 		.prepare("SELECT state FROM feed WHERE member_id = ? AND offer_id = ?")
 		.get(memberId, offer.id) as { state: string } | undefined;
 	return row?.state ?? null;
+}
+
+interface BatchWriteCounts {
+	batches: number;
+	dwellings: number;
+	offers: number;
+}
+
+function countBatchWrites(
+	store: OfferStorePort,
+	calls: BatchWriteCounts,
+): OfferStorePort {
+	return {
+		...store,
+		saveScanBatch: async (runId, batch) => {
+			calls.batches += 1;
+			calls.dwellings += batch.dwellings.length;
+			calls.offers += batch.offers.length;
+			return store.saveScanBatch(runId, batch);
+		},
+	};
 }
 
 describe("scan", () => {
@@ -229,6 +252,160 @@ describe("scan", () => {
 			.prepare("SELECT * FROM offers")
 			.all();
 		expect(offers).toHaveLength(1);
+	});
+
+	it("does not rewrite an unchanged offer or dwelling on re-scan", async () => {
+		const database = testDatabase();
+		const store = createSqliteStore(database);
+		const calls = { batches: 0, dwellings: 0, offers: 0 };
+		const counting = countBatchWrites(store, calls);
+		const dependencies = {
+			providers: [providerOf([listing("a")])],
+			events: silentBus,
+			store: counting,
+			pack: irelandPack,
+			clock,
+			poolProfile: profile(),
+			members: memberFeeds(profile()),
+			filters: [budgetStage],
+		};
+		await scan(dependencies);
+		await scan(dependencies);
+		expect(calls).toEqual({ batches: 1, dwellings: 1, offers: 1 });
+	});
+
+	it("saves a changed dwelling without rewriting the unchanged offer", async () => {
+		const database = testDatabase();
+		const store = createSqliteStore(database);
+		const calls = { batches: 0, dwellings: 0, offers: 0 };
+		const counting = countBatchWrites(store, calls);
+		const base = {
+			events: silentBus,
+			store: counting,
+			pack: irelandPack,
+			clock,
+			poolProfile: profile(),
+			members: memberFeeds(profile()),
+			filters: [budgetStage],
+		};
+		await scan({
+			...base,
+			providers: [providerOf([listing("a", { bedrooms: 1 })])],
+		});
+		await scan({
+			...base,
+			providers: [providerOf([listing("a", { bedrooms: 2 })])],
+		});
+		expect(calls).toEqual({ batches: 2, dwellings: 2, offers: 1 });
+		const offer = await findOfferByListing(database, "fake", "a");
+		const dwelling =
+			offer === null
+				? null
+				: await findDwellingById(database, offer.dwellingId);
+		expect(dwelling?.rooms?.bedrooms).toBe(2);
+	});
+
+	it("stores records in batches of at most 100 with one lookup per batch", async () => {
+		const database = testDatabase();
+		const store = createSqliteStore(database);
+		const calls = { dwellingLookups: 0, offerLookups: 0, batches: 0 };
+		const counting: OfferStorePort = {
+			...store,
+			findDwellingsByAddressKeys: async (keys) => {
+				calls.dwellingLookups += 1;
+				return store.findDwellingsByAddressKeys(keys);
+			},
+			findOffersByListing: async (provider, ids) => {
+				calls.offerLookups += 1;
+				return store.findOffersByListing(provider, ids);
+			},
+			saveScanBatch: async (runId, batch) => {
+				calls.batches += 1;
+				return store.saveScanBatch(runId, batch);
+			},
+		};
+		const records = Array.from({ length: 150 }, (_, index) =>
+			listing(`a${index}`),
+		);
+		const result = await scan({
+			providers: [providerOf(records)],
+			events: silentBus,
+			store: counting,
+			pack: irelandPack,
+			clock,
+			poolProfile: profile(),
+			members: memberFeeds(profile()),
+			filters: [budgetStage],
+		});
+		expect(result).toEqual({ fetched: 150, stored: 150, deadLettered: 0 });
+		expect(calls).toEqual({
+			dwellingLookups: 2,
+			offerLookups: 2,
+			batches: 2,
+		});
+		const offers = database
+			.prepare("SELECT COUNT(*) AS count FROM offers")
+			.get() as { count: number };
+		expect(offers.count).toBe(150);
+	});
+
+	it("dead-letters a batch whose write fails and keeps scanning", async () => {
+		const database = testDatabase();
+		const store = createSqliteStore(database);
+		const failing: OfferStorePort = {
+			...store,
+			saveScanBatch: async () => {
+				throw new Error("disk full");
+			},
+		};
+		const result = await scan({
+			providers: [providerOf([listing("a"), listing("b")])],
+			events: silentBus,
+			store: failing,
+			pack: irelandPack,
+			clock,
+			poolProfile: profile(),
+			members: memberFeeds(profile()),
+			filters: [budgetStage],
+		});
+		expect(result).toEqual({ fetched: 2, stored: 0, deadLettered: 2 });
+		const dead: unknown[] = database
+			.prepare("SELECT * FROM dead_letter")
+			.all();
+		expect(dead).toHaveLength(2);
+	});
+
+	it("resolves duplicate addresses and listings within one batch", async () => {
+		const database = testDatabase();
+		const store = createSqliteStore(database);
+		const shared = {
+			address_text: "1 Same Street, Dublin 8",
+			extra: { ber: "B", eircode: "D08AAAA" },
+		};
+		await scan({
+			providers: [
+				providerOf([
+					listing("x", shared),
+					listing("y", shared),
+					listing("x", shared),
+				]),
+			],
+			events: silentBus,
+			store,
+			pack: irelandPack,
+			clock,
+			poolProfile: profile(),
+			members: memberFeeds(profile()),
+			filters: [budgetStage],
+		});
+		const dwellings = database
+			.prepare("SELECT COUNT(*) AS count FROM dwellings")
+			.get() as { count: number };
+		const offers = database
+			.prepare("SELECT COUNT(*) AS count FROM offers")
+			.get() as { count: number };
+		expect(dwellings.count).toBe(1);
+		expect(offers.count).toBe(2);
 	});
 
 	it("adds a version when a re-scan finds a change", async () => {
@@ -364,6 +541,100 @@ describe("scan publishing", () => {
 			],
 		});
 		expect(emitted).toEqual(["offer.passed", "offer.updated"]);
+	});
+
+	it("builds each member's feed with one lookup and one insert", async () => {
+		const database = testDatabase();
+		const store = createSqliteStore(database);
+		await saveMember(database, {
+			id: "bob",
+			name: "Bob",
+			role: "member",
+			createdAt: "2026-10-04T00:00:00.000Z",
+		});
+		const calls = { lookups: 0, inserts: 0 };
+		const counting: OfferStorePort = {
+			...store,
+			findFeedEntries: async (memberId, offerIds) => {
+				calls.lookups += 1;
+				return store.findFeedEntries(memberId, offerIds);
+			},
+			addFeedEntries: async (entries) => {
+				calls.inserts += 1;
+				return store.addFeedEntries(entries);
+			},
+		};
+		const records = Array.from({ length: 150 }, (_, index) =>
+			listing(`a${index}`),
+		);
+		const local = profile({ gate: true });
+		await scan({
+			providers: [providerOf(records)],
+			events: silentBus,
+			store: counting,
+			pack: irelandPack,
+			clock,
+			poolProfile: local,
+			members: [
+				{ memberId: MEMBER, profile: local },
+				{ memberId: "bob", profile: local },
+			],
+			filters: [budgetStage],
+		});
+		expect(calls).toEqual({ lookups: 2, inserts: 2 });
+		const feed = database
+			.prepare("SELECT COUNT(*) AS count FROM feed")
+			.get() as { count: number };
+		expect(feed.count).toBe(300);
+	});
+
+	it("carries the member's decision on offer.updated after a relist", async () => {
+		const database = testDatabase();
+		const store = createSqliteStore(database);
+		const payloads: PipelinePayload[] = [];
+		const bus: EventBus = {
+			on() {},
+			async emit(_event, payload) {
+				payloads.push(payload);
+			},
+		};
+		const base = {
+			store,
+			events: bus,
+			pack: irelandPack,
+			clock,
+			poolProfile: profile(),
+			members: memberFeeds(profile()),
+			filters: [budgetStage],
+		};
+		await scan({
+			...base,
+			providers: [providerOf([listing("a")])],
+		});
+		const offer = await findOfferByListing(database, "fake", "a");
+		expect(offer).not.toBeNull();
+		await store.saveDecision({
+			memberId: MEMBER,
+			offerId: offer?.id ?? "",
+			marketStatus: "screened",
+			userStatus: "none",
+		});
+		await scan({
+			...base,
+			providers: [
+				providerOf([
+					listing("a", {
+						price: {
+							amount: 1800,
+							currency: "EUR",
+							period: "month",
+						},
+					}),
+				]),
+			],
+		});
+		const update = payloads.find((payload) => "decision" in payload);
+		expect(update?.decision?.marketStatus).toBe("screened");
 	});
 
 	it("does not re-emit offer.passed when a re-scan finds nothing new", async () => {

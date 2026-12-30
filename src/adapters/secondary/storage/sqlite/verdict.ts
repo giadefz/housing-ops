@@ -2,6 +2,8 @@ import type Database from "better-sqlite3";
 import { z } from "zod";
 import { VERDICT_OUTCOMES } from "../../../../core/domain/verdict.js";
 import type { Verdict } from "../../../../core/domain/verdict.js";
+import type { ScanVerdict } from "../../../../core/ports/store.port.js";
+import { chunks } from "./batch.js";
 import type { TableDefinition } from "./migrate.js";
 import { CorruptRecordError, parseEnum, recordId } from "./record.js";
 
@@ -19,6 +21,32 @@ CREATE TABLE verdicts (
 );`,
 };
 
+const VERDICT_BATCH_ROWS = 100;
+
+/** Appends filter verdicts for a run in batched inserts. */
+export function writeVerdicts(
+	database: Database.Database,
+	runId: string,
+	records: ScanVerdict[],
+): void {
+	for (const batch of chunks(records, VERDICT_BATCH_ROWS)) {
+		if (batch.length === 0) continue;
+		const rows = batch.map(() => "(?, ?, ?, ?, ?)").join(", ");
+		const values = batch.flatMap(({ offerId, verdict }) => [
+			runId,
+			offerId,
+			verdict.filterId,
+			verdict.outcome,
+			verdict.reason,
+		]);
+		database
+			.prepare(
+				`INSERT INTO verdicts (run_id, offer_id, filter_id, outcome, reason) VALUES ${rows}`,
+			)
+			.run(...values);
+	}
+}
+
 /** Appends a filter's verdict for an offer in a run. */
 export async function recordVerdict(
 	database: Database.Database,
@@ -26,11 +54,7 @@ export async function recordVerdict(
 	runId: string,
 	verdict: Verdict,
 ): Promise<void> {
-	database
-		.prepare(
-			"INSERT INTO verdicts (run_id, offer_id, filter_id, outcome, reason) VALUES (?, ?, ?, ?, ?)",
-		)
-		.run(runId, offerId, verdict.filterId, verdict.outcome, verdict.reason);
+	writeVerdicts(database, runId, [{ offerId, verdict }]);
 }
 
 const VerdictRecordSchema = z.object({

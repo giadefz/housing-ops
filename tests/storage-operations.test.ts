@@ -83,6 +83,39 @@ async function seedFeed(
 	});
 }
 
+describe("batch reads", () => {
+	it("lists stored offers with their dwelling and without versions", async () => {
+		const { store } = testStore();
+		await seed(store);
+		const details = await store.listStoredOffers(10);
+		expect(details).toHaveLength(1);
+		expect(details[0]?.offer.id).toBe("offer-1");
+		expect(details[0]?.dwelling.id).toBe("dw-1");
+		expect("versions" in (details[0]?.offer ?? {})).toBe(false);
+	});
+
+	it("finds many offers by id with their versions", async () => {
+		const { store } = testStore();
+		await seed(store);
+		await store.saveOffer({
+			...offerFixture(),
+			id: "offer-2",
+			listingId: "def",
+		});
+		const offers = await store.findOffers([
+			"offer-1",
+			"offer-2",
+			"missing",
+		]);
+		expect(offers.map((offer) => offer.id).sort()).toEqual([
+			"offer-1",
+			"offer-2",
+		]);
+		expect(offers[0]?.versions).toEqual([]);
+		expect(await store.findOffers([])).toEqual([]);
+	});
+});
+
 describe("queue", () => {
 	it("returns compact rows for the to-evaluate view", async () => {
 		const { store } = testStore();
