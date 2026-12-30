@@ -340,6 +340,25 @@
 	gap: 10px;
 }
 
+.map iframe {
+	display: block;
+	width: 100%;
+	height: 240px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: #e8ecef;
+}
+
+.map a {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 40px;
+	color: var(--navy);
+	font-size: 14px;
+	font-weight: 700;
+}
+
 .sheet h3 {
 	margin: 18px 0 6px;
 	font-size: 16px;

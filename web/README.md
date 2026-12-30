@@ -54,6 +54,8 @@ There is no chat: housing-ops has no messages.
   profile and the agent's notes too (`factsOf` in `src/model/format.ts`). A photo
   goes full screen, with pinch, wheel, double tap or buttons to zoom
   (`src/ui/PhotoViewer.tsx`, its arithmetic in `src/ui/zoom.ts`).
+- The small map of an open home is a frame of openstreetmap.org, which therefore
+  learns where that home is.
 - Votes and matches move, sound and buzz (`src/fx/`). The sounds are made in the
   browser, with no files, and have a switch in the profile. Nothing moves for who
   asks for reduced motion.

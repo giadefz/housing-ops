@@ -157,9 +157,28 @@ export function checkLabel({ rule, reason }: Check): string {
 	return reason ? `${name}: ${reason}` : name;
 }
 
-/** Where the home is, on a map everybody can open. */
-export function mapUrl({ position }: Home): string | undefined {
+/** Degrees around the home that the small map shows: a few streets. */
+const AROUND = { lat: 0.0035, lng: 0.009 };
+
+/** Where the home is: a small map to show in a frame, and the page of the big one. */
+export function mapOf({
+	position,
+}: Home): { frame: string; page: string } | undefined {
 	if (!position) return undefined;
 	const { lat, lng } = position;
-	return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
+	const site = "https://www.openstreetmap.org";
+	const frame = new URLSearchParams({
+		bbox: [
+			lng - AROUND.lng,
+			lat - AROUND.lat,
+			lng + AROUND.lng,
+			lat + AROUND.lat,
+		].join(),
+		layer: "mapnik",
+		marker: `${lat},${lng}`,
+	});
+	return {
+		frame: `${site}/export/embed.html?${frame}`,
+		page: `${site}/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`,
+	};
 }

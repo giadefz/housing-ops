@@ -3,7 +3,7 @@ import {
 	checkLabel,
 	dateLabel,
 	factsOf,
-	mapUrl,
+	mapOf,
 	marketLabel,
 	namesOf,
 	placeLabel,
@@ -45,7 +45,7 @@ export function DetailsSheet({
 	const [error, setError] = useState<string>();
 	const title = titleOf(home);
 	const url = safeUrl(home.url);
-	const map = mapUrl(home);
+	const map = mapOf(home);
 	const [at, setAt] = useState(0);
 	const asking = match?.likedBy.filter((p) => p.viewingRequested) ?? [];
 
@@ -113,6 +113,24 @@ export function DetailsSheet({
 							</div>
 						))}
 					</dl>
+					{map && (
+						<section class="map">
+							<iframe
+								src={map.frame}
+								title={`Map around ${title}`}
+								loading="lazy"
+								referrerpolicy="no-referrer"
+								tabIndex={-1}
+							/>
+							<a
+								href={map.page}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								Open the big map <ExternalIcon size={16} />
+							</a>
+						</section>
+					)}
 					{prices.length > 1 && (
 						<section>
 							<h3>Price history</h3>
@@ -154,16 +172,6 @@ export function DetailsSheet({
 						</p>
 					</section>
 					<div class="sheet-actions">
-						{map && (
-							<a
-								class="secondary"
-								href={map}
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								See it on a map <ExternalIcon size={20} />
-							</a>
-						)}
 						{url && (
 							<a
 								class="secondary"
