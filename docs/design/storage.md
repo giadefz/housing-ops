@@ -1,34 +1,51 @@
 # Storage
 
-SQLite (`data/housing.db`, WAL, single writer) behind a `StoragePort` — the
-default adapter, swappable for anything implementing the port. Tables mirror
-`offer.md` one-to-one.
+SQLite (`data/housing.db`, WAL, single writer) behind `OfferStorePort` — the
+bundled adapter, swappable for anything implementing the port (Postgres is the
+next one). Tables mirror the model in `offer.md` and the multi-tenancy design.
 
 ## Tables
 
-Each table is owned by its DAO module (`<entity>.ts`), which holds the DDL,
-the row DTO/mapping, and the queries together. `migrate.ts` collects the
+Each table is owned by its DAO module (`<entity>.ts`), which holds the DDL, the
+row DTO/mapping, and the queries together. `migrate.ts` collects the
 `TableDefinition`s and applies them in dependency order.
 
 - `dwellings` — `(id, address_key UNIQUE, address, size, rooms, layout,
   year_built, floor, floors_total, attributes)`.
-- `offers` — `(id, dwelling_id → dwellings, provider, listing_id, url,
-  market, price, images, description, posted_at, fetched_at, status,
-  user_status)`, `UNIQUE(provider, listing_id)`.
+- `offers` — `(id, dwelling_id → dwellings, provider, listing_id, url, market,
+  price, images, description, posted_at, fetched_at)`,
+  `UNIQUE(provider, listing_id)`. No status columns: judgments live in
+  `decisions`.
 - `offer_versions` — `(offer_id, version)` primary; `fetched_at`, `price`,
   `payload` (raw snapshot).
+- `members` — `(id, name, role: admin|member, created_at)`. The built-in admin
+  is `local`.
+- `decisions` — `(member_id, offer_id)` primary; `market_status` (nullable),
+  `user_status`. One member's durable judgment on one offer.
+- `pool` — `(offer_id PRIMARY KEY, entered_at)`, index
+  `pool_entered (entered_at DESC, offer_id DESC)`. Shared filter membership.
+- `feed` — `(member_id, offer_id)` primary; `added_at`, `state:
+  to-evaluate|accepted`. A member's disposable filter result over the pool.
+- `feed_cursor` — `(member_id PRIMARY KEY, entered_at, offer_id)`. The member's
+  place in the pool while filling.
+- `config` — `(id INTEGER PRIMARY KEY CHECK (id = 1), document TEXT)`. The one
+  shared config blob (pipeline, providers, publishers).
+- `member_profiles` — `(member_id PRIMARY KEY → members, profile TEXT)`. One
+  profile per member, the admin included.
 - `verdicts` — `(run_id, offer_id, filter_id, outcome, reason)`.
 - `runs` — `(run_id, provider, started_at, finished_at, stats)`.
 - `dead_letter` — `(id, run_id, provider, payload, error, received_at)`.
-- `analyses` — per `offer.md`, append-only.
-- `interactions` — per `offer.md`, append-only.
+- `analyses` — `(id, member_id → members, offer_id → offers, …)`,
+  append-only.
+- `interactions` — `(id, member_id → members, offer_id → offers, action,
+  reason?, created_at)`, append-only.
 - `market_events` — `(id, offer_id, outcome, observed_at, run_id)`.
 - `providers_state` — `(provider_id, last_run, last_ok, health,
   consecutive_failures)`.
 
 JSON lives in TEXT columns (nested internals are validated at creation, not
-re-validated on read). The `queue` projection joins offers to dwellings for
-compact rows.
+re-validated on read). The `queue` projection joins pool/feed, offers,
+dwellings, and decisions into compact rows.
 
 The datastore contract lives in core (`core/ports/store.port.ts`):
 `OfferStorePort` (operations) plus `StoreFactory` / `StoreHandle` (opening a
@@ -36,18 +53,29 @@ workspace store and closing it). The SQLite adapter implements both
 (`createSqliteStore`, `sqliteStoreFactory`); composition depends only on the
 port, so a new datastore is a new adapter — no core change.
 
-## YAML vs DB
+## Config sources
 
-Explicit preferences live **only** in `config/profile.yml` (human-editable,
-agent-editable, zod-validated). The DB never caches them — `profile digest`
-joins the YAML profile with DB stats at call time, so there is exactly one place
-where "what I want" is written.
+- `instance.yml` (file) — deployment identity: name, country, market,
+  interfaces, optional auth. Never cached in the DB.
+- `config` / `member_profiles` (store) — the shared pipeline/providers/
+  publishers document and every member's search profile. Edited with
+  `config set` / `profile set`.
+- `config/extensions.yml` (file, CLI-only) — hash-pinned approvals for
+  user-authored code.
+
+The DB never caches `instance.yml` or extension approvals. `profile digest`
+reads the member profile from the store and joins it with DB stats at call
+time, so "what I want" has one home.
 
 ## Migrations
 
-Numbered migrations embedded in the store adapter (`migrations` list).
-Each domain object owns its table text (`<entity>.ts` with its dependencies);
-`migrate` only orders and applies them. Applied in order on open, recorded
-in `_migrations`. A migration only ever adds tables/columns — history is
-never rewritten. `validate` reads the schema version (without writing) and
-says how to resolve a mismatch. JSON lives in TEXT columns.
+Numbered migrations embedded in the store adapter (`MIGRATIONS` list). Each
+domain object owns its table text (`<entity>.ts` with its dependencies);
+`migrate` only orders and applies them. Applied in order on open and recorded
+in `_migrations`.
+
+A fresh store creates the current tables in v1; v2 seeds the built-in admin. An
+old v1 store is detected in v2 (no `members`): it creates the new tables, seeds
+the admin, backfills decisions/pool/feed from the old offer statuses (D101),
+scopes analyses/interactions, and drops the old status columns. `validate`
+reads the schema version (without writing) and says how to resolve a mismatch.
