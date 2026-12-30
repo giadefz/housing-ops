@@ -76,11 +76,6 @@ export function HomeCard({
 			/>
 			{count > 1 && (
 				<>
-					<div class="ticks" aria-hidden="true">
-						{home.photos.map((_, i) => (
-							<span key={i} class={i === at ? "on" : ""} />
-						))}
-					</div>
 					<button
 						type="button"
 						class="half left"

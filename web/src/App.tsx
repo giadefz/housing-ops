@@ -254,10 +254,23 @@ export function App({ source }: { source: HomeSource }) {
 		layers.slice(keep).forEach((close) => close()),
 	);
 
+	const photoAt = (id: string) => (photo.id === id ? photo.at : 0);
+	/** The home to vote on. */
+	const top = deck?.cards[0]?.home;
 	const header = (
 		<header>
 			<Logo size={34} />
 			<h1>CasaMatch</h1>
+			{tab === "explore" && top && top.photos.length > 1 && (
+				<div class="ticks" aria-hidden="true">
+					{top.photos.map((_, at) => (
+						<span
+							key={at}
+							class={at === photoAt(top.id) ? "on" : ""}
+						/>
+					))}
+				</div>
+			)}
 		</header>
 	);
 
@@ -307,9 +320,8 @@ export function App({ source }: { source: HomeSource }) {
 		);
 
 	const modal = layers.length > 0;
-	const photoAt = (id: string) => (photo.id === id ? photo.at : 0);
 	const showPhoto = (id: string, at: number) => setPhoto({ id, at });
-	const looked = (sheet ?? deck.cards[0])?.home;
+	const looked = sheet?.home ?? top;
 
 	return (
 		<div class="app">

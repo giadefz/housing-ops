@@ -3,7 +3,6 @@ import {
 	checkLabel,
 	dateLabel,
 	factsOf,
-	mapOf,
 	marketLabel,
 	namesOf,
 	placeLabel,
@@ -14,6 +13,7 @@ import {
 } from "../model/format";
 import type { DeckCard, Match, Note } from "../model/types";
 import { ExternalIcon } from "./Icons";
+import { MiniMap } from "./MiniMap";
 
 /** Everything there is to read about a home, and what can be done about it. */
 export function HomeDetails({
@@ -36,7 +36,6 @@ export function HomeDetails({
 	const [error, setError] = useState<string>();
 	const title = titleOf(home);
 	const url = safeUrl(home.url);
-	const map = mapOf(home);
 	const asking = match?.likedBy.filter((p) => p.viewingRequested) ?? [];
 
 	return (
@@ -73,23 +72,8 @@ export function HomeDetails({
 					</div>
 				))}
 			</dl>
-			{map && (
-				<section class="map">
-					<iframe
-						src={map.frame}
-						title={`Map around ${title}`}
-						loading="lazy"
-						referrerpolicy="no-referrer"
-						tabIndex={-1}
-					/>
-					<a
-						href={map.page}
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						Open the big map <ExternalIcon size={16} />
-					</a>
-				</section>
+			{home.position && (
+				<MiniMap position={home.position} title={title} />
 			)}
 			{prices.length > 1 && (
 				<section>

@@ -92,7 +92,7 @@
 
 	/* What the card says on a phone is beside it here. */
 	.card .info,
-	.card .ticks,
+	header .ticks,
 	.card .photo::after {
 		display: none;
 	}
@@ -186,7 +186,7 @@
 		font-size: 26px;
 	}
 
-	.map iframe {
+	.map-frame {
 		height: 280px;
 	}
 

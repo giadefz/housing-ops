@@ -95,28 +95,14 @@ header {
 	flex: none;
 	align-items: center;
 	gap: 8px;
-	padding: calc(var(--safe-top) + 8px) 16px 4px;
+	min-height: calc(var(--safe-top) + 52px);
+	padding: calc(var(--safe-top) + 6px) 16px 6px;
 }
 
 header h1 {
 	font-size: 22px;
 	font-weight: 800;
 	letter-spacing: -0.4px;
-}
-
-.demo {
-	position: absolute;
-	top: calc(var(--safe-top) + 13px);
-	right: 16px;
-	z-index: 50;
-	padding: 2px 10px;
-	border: 1.5px dashed #e0607a;
-	border-radius: 99px;
-	background: #fff;
-	color: var(--rose);
-	font-size: 13px;
-	font-weight: 700;
-	pointer-events: none;
 }
 
 .primary,
@@ -198,7 +184,7 @@ header h1 {
 	}
 
 	/* Spelled longer than the everyday rules, which are read after this file. */
-	.photo .ticks span.on,
+	header .ticks span.on,
 	.shell nav button[aria-current="page"]::before {
 		background: Highlight;
 	}

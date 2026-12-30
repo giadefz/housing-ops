@@ -340,16 +340,97 @@
 	gap: 10px;
 }
 
-.map iframe {
-	display: block;
-	width: 100%;
+.map-frame {
+	position: relative;
 	height: 240px;
+	overflow: hidden;
 	border: 1px solid var(--line);
 	border-radius: 14px;
 	background: #e8ecef;
 }
 
-.map a {
+/* A point, the home: the tiles and the pin are laid around it. */
+.map-tiles {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+}
+
+.map-tiles img {
+	position: absolute;
+	width: 256px;
+	max-width: none;
+	height: 256px;
+}
+
+/* Its tip is on the home. */
+.map-tiles svg {
+	position: absolute;
+	bottom: -2px;
+	left: -20px;
+	color: var(--coral-deep);
+	filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.4));
+}
+
+.map-zoom {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	overflow: hidden;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 2px 8px rgb(30 41 59 / 0.25);
+}
+
+.map-zoom button {
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	color: var(--navy);
+}
+
+.map-zoom button + button {
+	border-top: 1px solid var(--line);
+}
+
+.map-zoom button:disabled {
+	opacity: 0.35;
+}
+
+/* Who made the map, behind an "i". */
+.map-credit {
+	position: absolute;
+	bottom: 6px;
+	left: 6px;
+	display: flex;
+	align-items: center;
+	border-radius: 99px;
+	background: rgb(255 255 255 / 0.9);
+	color: #334155;
+	font-size: 12px;
+}
+
+.map-credit summary {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	list-style: none;
+	cursor: pointer;
+}
+
+.map-credit summary::-webkit-details-marker {
+	display: none;
+}
+
+.map-credit a {
+	display: block;
+	padding: 8px 12px 8px 0;
+	color: inherit;
+}
+
+.map-page {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;

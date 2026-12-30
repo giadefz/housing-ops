@@ -112,3 +112,20 @@ export const MinusIcon = ({ size }: Props) => (
 		<path d="M5 12h14" />
 	</Icon>
 );
+export const PinIcon = ({ size }: Props) => (
+	<Icon size={size}>
+		<path
+			d="M12 23C7 17 4.5 13.5 4.5 9.5a7.5 7.5 0 0 1 15 0C19.5 13.5 17 17 12 23z"
+			fill="currentColor"
+			stroke="#fff"
+			stroke-width="1.4"
+		/>
+		<circle cx="12" cy="9.5" r="2.7" fill="#fff" stroke="none" />
+	</Icon>
+);
+export const InfoIcon = ({ size }: Props) => (
+	<Icon size={size}>
+		<circle cx="12" cy="12" r="9.5" />
+		<path d="M12 11v6M12 7.2v.1" />
+	</Icon>
+);
