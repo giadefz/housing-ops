@@ -129,7 +129,7 @@ root (D72). Request bodies are JSON; malformed or schema-invalid bodies return
 | `version` | — | `{ core, api }` |
 | `scan [--provider id]` | flags | `{ fetched, stored, deadLettered }` — fills the pool, then every member's feed |
 | `feed status` | — | `{ total, unjudged, judged }` |
-| `feed fill` | — | `{ total, unjudged, judged, added, hasMore }` — one bounded batch below the cursor |
+| `feed fill` | — | `{ total, unjudged, judged, added, hasMore }` — fills from pool batches below the cursor (skips batches with nothing eligible) |
 | `feed empty` | — | `{ total, unjudged, judged }` — clears the feed and cursor |
 | `queue [--status view] [--limit n]` | flags | `{ offers: [OfferSummary], total }` — default view `to-evaluate`, limit 20 |
 | `offer get <id>` | id | `{ offer, decision?, feed?, analyses, interactions, verdicts }` |

@@ -51,8 +51,8 @@ scan → feed fill → queue → triage → analyse → interact → digest.
 
 - `housing-ops scan` fetches, filters, stores — deterministic, zero AI cost. It
   fills the shared pool and every member's feed.
-- `housing-ops feed status` shows the feed; `feed fill` adds one bounded batch
-  from the pool; `feed empty` clears it.
+- `housing-ops feed status` shows the feed; `feed fill` adds the next eligible
+  offers from the pool; `feed empty` clears it.
 - `housing-ops queue` is the to-evaluate list.
 - Judge with `verdict set` — cheap `triage` first, then `analyse` the keepers.
 - Record the user's reactions with `interact`; read `profile digest` to learn

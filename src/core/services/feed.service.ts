@@ -55,7 +55,7 @@ export async function emptyFeed(
 	return getFeedStatus(request);
 }
 
-/** Fills a member's feed with one bounded batch of pool candidates. */
+/** Fills a member's feed from the pool, skipping batches with nothing eligible. */
 export async function fillFeed(
 	request: FillFeedRequest,
 ): Promise<FeedFillResult> {
@@ -63,45 +63,54 @@ export async function fillFeed(
 	const before = await getFeedStatus(request);
 	if (before.unjudged >= settings.target)
 		return { ...before, added: 0, hasMore: false };
-	const batch = await fillBatch({
+	const filled = await fillBatches({
 		request,
 		settings,
 		unjudged: before.unjudged,
+		cursor: await request.store.findFeedCursor(request.memberId),
 	});
 	const after = await getFeedStatus(request);
-	return { ...after, added: batch.added, hasMore: batch.hasMore };
+	return { ...after, added: filled.added, hasMore: filled.hasMore };
 }
 
-interface FillBatchRequest {
+interface FillBatchesJob {
 	request: FillFeedRequest;
 	settings: FillSettings;
 	unjudged: number;
+	cursor: FeedCursor | null;
 }
 
-interface FillBatchOutcome {
+interface FillBatchesOutcome {
 	added: number;
 	hasMore: boolean;
 }
 
-async function fillBatch(input: FillBatchRequest): Promise<FillBatchOutcome> {
-	const { request, settings, unjudged } = input;
-	const candidates = await request.store.listPoolBatch({
-		memberId: request.memberId,
-		cursor: await request.store.findFeedCursor(request.memberId),
-		limit: settings.batch,
-	});
-	const outcome = await addCandidates({
-		candidates,
-		request,
-		target: settings.target,
-		unjudged,
-	});
-	if (outcome.cursor !== null)
-		await request.store.saveFeedCursor(outcome.cursor);
-	return {
-		added: outcome.added,
-		hasMore: !outcome.reachedTarget && candidates.length === settings.batch,
-	};
+/** Reads batches below the cursor until something is added, the pool ends, or the target is met. */
+async function fillBatches(job: FillBatchesJob): Promise<FillBatchesOutcome> {
+	const { request, settings } = job;
+	let cursor = job.cursor;
+	let added = 0;
+	while (true) {
+		const candidates = await request.store.listPoolBatch({
+			memberId: request.memberId,
+			cursor,
+			limit: settings.batch,
+		});
+		if (candidates.length === 0) return { added, hasMore: false };
+		const outcome = await addCandidates({
+			candidates,
+			request,
+			target: settings.target,
+			unjudged: job.unjudged + added,
+		});
+		added += outcome.added;
+		cursor = outcome.cursor ?? cursor;
+		if (outcome.cursor !== null)
+			await request.store.saveFeedCursor(outcome.cursor);
+		if (outcome.reachedTarget || candidates.length < settings.batch)
+			return { added, hasMore: false };
+		if (outcome.added > 0) return { added, hasMore: true };
+	}
 }
 
 interface AddCandidatesRequest {

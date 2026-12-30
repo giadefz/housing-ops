@@ -201,7 +201,7 @@ describe("fillFeed", () => {
 		expect(await feedIds(store)).not.toContain("newest");
 	});
 
-	it("advances the cursor when a whole batch is skipped", async () => {
+	it("skips judged batches until the pool is exhausted", async () => {
 		const { store } = testStore();
 		await seed(store, [
 			{ id: "o1", enteredAt: "2026-10-01T00:00:00.000Z" },
@@ -216,13 +216,38 @@ describe("fillFeed", () => {
 			});
 		const settings = profile({ feed: { target: 2, batch: 1 } });
 		const first = await fillFeed(fillRequest(store, { profile: settings }));
-		expect(first).toMatchObject({ added: 0, unjudged: 0, hasMore: true });
+		expect(first).toMatchObject({ added: 0, unjudged: 0, hasMore: false });
+		expect(await store.findFeedCursor(MEMBER)).toMatchObject({
+			offerId: "o1",
+		});
 		const second = await fillFeed(
 			fillRequest(store, { profile: settings }),
 		);
-		expect(second).toMatchObject({ added: 0, unjudged: 0, hasMore: true });
-		const third = await fillFeed(fillRequest(store, { profile: settings }));
-		expect(third).toMatchObject({ added: 0, unjudged: 0, hasMore: false });
+		expect(second).toMatchObject({ added: 0, unjudged: 0, hasMore: false });
+	});
+
+	it("does not report hasMore when no pool offer is eligible", async () => {
+		const { store } = testStore();
+		await seed(store, POOL);
+		for (const offer of POOL)
+			await store.saveDecision({
+				memberId: MEMBER,
+				offerId: offer.id,
+				marketStatus: "rejected",
+				userStatus: "none",
+			});
+		const result = await fillFeed(
+			fillRequest(store, {
+				profile: profile({ feed: { target: 5, batch: 2 } }),
+			}),
+		);
+		expect(result).toEqual({
+			added: 0,
+			unjudged: 0,
+			total: 0,
+			judged: 0,
+			hasMore: false,
+		});
 	});
 
 	it("does not treat a reaction as a judgment", async () => {
