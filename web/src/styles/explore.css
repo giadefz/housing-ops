@@ -5,47 +5,6 @@
 	min-height: 0;
 }
 
-.paired {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: 10px;
-	padding: 0 16px 8px;
-}
-
-.paired::before,
-.paired::after {
-	content: "";
-	flex: 1;
-	height: 1px;
-	background: #ecdcda;
-}
-
-.paired p {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 4px 14px 4px 5px;
-	border: 1px solid var(--line);
-	border-radius: 99px;
-	background: #fff;
-	box-shadow: 0 2px 8px rgba(30, 41, 59, 0.06);
-	font-size: 13px;
-	font-weight: 700;
-}
-
-.faces {
-	display: flex;
-}
-
-.faces .avatar {
-	border: 1.5px solid #fff;
-}
-
-.faces .avatar + .avatar {
-	margin-left: -8px;
-}
-
 .stack {
 	position: relative;
 	z-index: 1;
@@ -65,7 +24,7 @@
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	background: #fff;
+	background: var(--cream);
 	transform: perspective(1100px) translate(var(--dx), var(--dy))
 		rotateY(var(--swing, 0deg)) rotate(var(--turn));
 	transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1.15);
@@ -78,8 +37,7 @@
 .card.under {
 	z-index: 1;
 	/* It comes forward as the card above is pulled away. */
-	transform: translateY(calc(9px * (1 - var(--pull, 0))))
-		scale(calc(0.955 + 0.045 * var(--pull, 0)));
+	transform: scale(calc(0.955 + 0.045 * var(--pull, 0)));
 }
 
 .card.top {
@@ -174,23 +132,12 @@
 	}
 }
 
+/* All the height that the words below leave free. */
 .photo {
-	position: absolute;
-	inset: 0;
+	position: relative;
+	flex: 1;
+	min-height: 0;
 	background: #efe3da;
-}
-
-/* What is written over the photo is read on any photo: a shade at the top and one at the bottom. */
-.photo::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(
-		to top,
-		rgb(12 18 32 / 0.92),
-		rgb(12 18 32 / 0.78) 240px,
-		transparent 470px
-	);
 }
 
 /* Which photo is on show: in the top bar, on the line of the name. */
@@ -223,7 +170,7 @@
 .half {
 	position: absolute;
 	top: 0;
-	bottom: 45%;
+	bottom: 0;
 	z-index: 2;
 	display: flex;
 	align-items: center;
@@ -248,18 +195,11 @@
 }
 
 .info {
-	position: absolute;
-	right: 0;
-	bottom: 0;
-	left: 0;
-	z-index: 1;
 	display: flex;
+	flex: none;
 	flex-direction: column;
 	gap: 8px;
-	max-width: 720px;
-	padding: 0 16px calc(var(--controls) + 6px);
-	color: #fff;
-	pointer-events: none;
+	padding: 14px 16px 4px;
 }
 
 .where {
@@ -274,8 +214,8 @@
 .price {
 	padding: 4px 12px;
 	border-radius: 10px;
-	background: #fff;
-	color: var(--navy);
+	background: var(--navy);
+	color: #fff;
 	font-size: 22px;
 	font-weight: 800;
 }
@@ -289,7 +229,6 @@
 	font-size: 22px;
 	line-height: 1.25;
 	overflow-wrap: anywhere;
-	text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
 }
 
 .info .about {
@@ -298,7 +237,7 @@
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
-	color: #e3e9f2;
+	color: var(--muted);
 	font-size: 14px;
 }
 
@@ -312,7 +251,7 @@
 .chips li {
 	padding: 4px 10px;
 	border-radius: 99px;
-	background: rgb(255 255 255 / 0.18);
+	background: #f0e8e4;
 	font-size: 14px;
 	font-weight: 700;
 }
@@ -549,21 +488,8 @@ nav button:focus-visible {
 		padding-bottom: 2px;
 	}
 
-	.paired {
-		padding-bottom: 6px;
-	}
-
-	.paired p {
-		padding-block: 2px;
-	}
-
 	.info h2 {
 		font-size: 17px;
-	}
-
-	.info .strip {
-		margin-top: 5px;
-		padding-block: 3px;
 	}
 
 	.price {
@@ -588,10 +514,6 @@ nav button:focus-visible {
 
 /* A phone on its side: the photo and the facts share the width, not the height. */
 @media (max-height: 500px) and (orientation: landscape) {
-	.paired {
-		display: none;
-	}
-
 	.card {
 		flex-direction: row;
 	}
@@ -606,29 +528,4 @@ nav button:focus-visible {
 	.actions {
 		gap: 6px;
 	}
-}
-
-/* While there is a home to vote, its photo fills all there is between the two bars. */
-.shell:has(.card) {
-	--controls: 107px;
-}
-
-.shell:has(.card) .explore {
-	position: relative;
-}
-
-.shell:has(.card) .actions {
-	position: absolute;
-	right: 0;
-	bottom: 0;
-	left: 0;
-	z-index: 2;
-	width: max-content;
-	max-width: 100%;
-	margin-inline: auto;
-	padding: 6px 8px;
-}
-
-.shell:has(.card) .label {
-	color: #fff;
 }

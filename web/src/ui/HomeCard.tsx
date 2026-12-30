@@ -67,6 +67,26 @@ export function HomeCard({
 		>
 			<div class="photo">
 				<Picture photo={photo} />
+				{count > 1 && (
+					<>
+						<button
+							type="button"
+							class="half left"
+							aria-label={`Previous photo, showing ${at + 1} of ${count}`}
+							onClick={() => step(-1)}
+						>
+							{at > 0 && <ChevronIcon back />}
+						</button>
+						<button
+							type="button"
+							class="half right"
+							aria-label={`Next photo, showing ${at + 1} of ${count}`}
+							onClick={() => step(1)}
+						>
+							{at < count - 1 && <ChevronIcon />}
+						</button>
+					</>
+				)}
 			</div>
 			<button
 				type="button"
@@ -74,26 +94,6 @@ export function HomeCard({
 				aria-label={`Details of ${title}`}
 				onClick={onOpen}
 			/>
-			{count > 1 && (
-				<>
-					<button
-						type="button"
-						class="half left"
-						aria-label={`Previous photo, showing ${at + 1} of ${count}`}
-						onClick={() => step(-1)}
-					>
-						{at > 0 && <ChevronIcon back />}
-					</button>
-					<button
-						type="button"
-						class="half right"
-						aria-label={`Next photo, showing ${at + 1} of ${count}`}
-						onClick={() => step(1)}
-					>
-						{at < count - 1 && <ChevronIcon />}
-					</button>
-				</>
-			)}
 			{photo.placeholder && <span class="no-photo">No photos yet</span>}
 			<div class="info">
 				<p class="where">

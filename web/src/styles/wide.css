@@ -92,8 +92,7 @@
 
 	/* What the card says on a phone is beside it here. */
 	.card .info,
-	header .ticks,
-	.card .photo::after {
+	header .ticks {
 		display: none;
 	}
 
@@ -102,7 +101,6 @@
 	}
 
 	.half {
-		bottom: 0;
 		width: 16%;
 		opacity: 0;
 		transition: opacity 0.18s;
@@ -168,10 +166,6 @@
 		justify-self: center;
 		gap: 26px;
 		padding: 4px 0 0;
-	}
-
-	.shell:has(.card) .label {
-		color: var(--muted);
 	}
 
 	.round:hover:not(:disabled) .disc {
