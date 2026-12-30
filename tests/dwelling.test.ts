@@ -41,6 +41,14 @@ describe("createDwelling", () => {
 		const second = createDwelling(input, irelandPack);
 		expect(second.addressKey).toBe(first.addressKey);
 	});
+	it("derives the same key with and without accents", () => {
+		const input = dwellingInput();
+		input.address = { freeText: "3 Marine Road, Dún Laoghaire" };
+		const accented = createDwelling(input, irelandPack);
+		input.address = { freeText: "3 Marine Road, Dun Laoghaire" };
+		const plain = createDwelling(input, irelandPack);
+		expect(accented.addressKey).toBe(plain.addressKey);
+	});
 });
 
 describe("toSquareMeters", () => {

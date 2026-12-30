@@ -140,6 +140,20 @@ describe("built-in filters", () => {
 			).outcome,
 		).toBe("skip");
 	});
+	it("location: a numbered area does not match a longer number", () => {
+		const outcomes = ["Dublin 1", "Dublin 15", "Dublin 15, Dublin 1"].map(
+			(district) =>
+				locationFilter.evaluate(
+					input({
+						dwelling: dwelling({
+							address: { freeText: `5 Main Street, ${district}` },
+						}),
+						profile: profile({ areas: ["Dublin 1"] }),
+					}),
+				).outcome,
+		);
+		expect(outcomes).toEqual(["pass", "fail", "pass"]);
+	});
 	it("location: passes on a matching area, fails otherwise", () => {
 		expect(locationFilter.evaluate(input()).outcome).toBe("pass");
 		expect(
@@ -147,6 +161,24 @@ describe("built-in filters", () => {
 				input({ profile: profile({ areas: ["Cork"] }) }),
 			).outcome,
 		).toBe("fail");
+	});
+	it("location: matches an area whatever its accents", () => {
+		const accented = dwelling({
+			address: { freeText: "3 Marine Road, Dún Laoghaire, Co. Dublin" },
+		});
+		const plain = dwelling({
+			address: { freeText: "3 Marine Road, Dun Laoghaire, Co. Dublin" },
+		});
+		for (const place of [accented, plain])
+			for (const area of ["Dun Laoghaire", "Dún Laoghaire"])
+				expect(
+					locationFilter.evaluate(
+						input({
+							dwelling: place,
+							profile: profile({ areas: [area] }),
+						}),
+					).outcome,
+				).toBe("pass");
 	});
 	it("type: passes when the layout is allowed, fails otherwise", () => {
 		expect(
