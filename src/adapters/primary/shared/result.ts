@@ -1,3 +1,5 @@
+import type { FailureCode } from "../../../core/errors/codes.js";
+import type { ErrorDetail } from "../../../core/errors/details.js";
 import { API_VERSION } from "../../../core/version.js";
 
 /** A successful result carrying its payload. */
@@ -7,11 +9,13 @@ export interface OkResult<T> {
 	data: T;
 }
 
-/** A machine-readable failure: stable code for branching, human message, and the next step. */
+/** A machine-readable failure: stable code for branching, human message, next step, and details. */
 export interface Failure {
-	code: string;
+	code: FailureCode;
 	message: string;
 	hint?: string;
+	details?: ErrorDetail[];
+	retryable?: true;
 }
 
 /** A failed result. Empty results are ok, never fail. */
@@ -28,6 +32,6 @@ export function ok<T>(data: T): Result<T> {
 	return { ok: true, version: API_VERSION, data };
 }
 
-export function fail(failure: Failure): Result<never> {
+export function fail(failure: Failure): FailResult {
 	return { ok: false, version: API_VERSION, error: failure };
 }

@@ -1,43 +1,99 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { categoryOf, type ErrorCategory } from "../../../core/errors/codes.js";
+import type { ErrorDetail } from "../../../core/errors/details.js";
 import { errorMessage } from "../../../core/errors/message.js";
-import { fail, ok, type Result } from "../shared/result.js";
-import { toFailure } from "../shared/failures.js";
+import { fail, type FailResult, type Result } from "../shared/result.js";
 
 const MAX_BODY_BYTES = 1_048_576;
 
-const FAILURE_STATUS: Record<string, number> = {
-	VALIDATION: 400,
-	USAGE: 400,
-	CONFIG_ERROR: 400,
-	INVALID_DWELLING: 400,
-	INVALID_LISTING: 400,
-	INVALID_INVITE: 400,
-	INVALID_VERDICT: 400,
-	INVALID_PROFILE_VALUE: 400,
-	INVALID_TRANSITION: 409,
-	UNAUTHENTICATED: 401,
-	FORBIDDEN: 403,
-	INTERFACE_DISABLED: 403,
-	OFFER_NOT_FOUND: 404,
-	PROFILE_NOT_FOUND: 404,
-	PROFILE_EXISTS: 409,
-	PROFILE_PATH_NOT_FOUND: 404,
-	FILTER_NOT_FOUND: 404,
-	PROVIDER_NOT_FOUND: 404,
-	CONFIG_NOT_FOUND: 404,
-	WORKSPACE_NOT_INITIALIZED: 404,
-	ROUTE_NOT_FOUND: 404,
-	METHOD_NOT_ALLOWED: 405,
-	INTERNAL_ERROR: 500,
+const STATUS_BY_CATEGORY: Record<ErrorCategory, number> = {
+	validation: 400,
+	not_found: 404,
+	conflict: 409,
+	unauthenticated: 401,
+	forbidden: 403,
+	method_not_allowed: 405,
+	upstream: 502,
+	unavailable: 503,
+	internal: 500,
 };
 
-/** Sends one result with the HTTP status its failure code implies. */
+const STATUS_TITLES: Record<number, string> = {
+	400: "Bad Request",
+	401: "Unauthorized",
+	403: "Forbidden",
+	404: "Not Found",
+	405: "Method Not Allowed",
+	409: "Conflict",
+	500: "Internal Server Error",
+	502: "Bad Gateway",
+	503: "Service Unavailable",
+};
+
+/** Per-request values every response needs. */
+export interface ResponseMeta {
+	requestId: string;
+	path: string;
+}
+
+interface ProblemDetails {
+	type: string;
+	title: string;
+	status: number;
+	detail: string;
+	instance: string;
+	code: string;
+	hint?: string;
+	errors?: Array<{ pointer: string; detail: string }>;
+	requestId: string;
+}
+
+/** Sends one result: ok as JSON data, failure as RFC 9457 Problem Details. */
 export function sendResult(
 	response: ServerResponse,
 	result: Result<unknown>,
+	meta: ResponseMeta,
 ): void {
-	const status = result.ok ? 200 : (FAILURE_STATUS[result.error.code] ?? 500);
-	sendJson(response, status, result);
+	if (result.ok) {
+		sendJson(response, 200, result);
+		return;
+	}
+	const failure = result.error;
+	const category = categoryOf(failure.code);
+	const status = STATUS_BY_CATEGORY[category];
+	const problem: ProblemDetails = {
+		type: `https://housing-ops.dev/problems/${failure.code.toLowerCase().replaceAll("_", "-")}`,
+		title: STATUS_TITLES[status] ?? "Error",
+		status,
+		detail: failure.message,
+		instance: meta.path,
+		code: failure.code,
+		...(failure.hint === undefined ? {} : { hint: failure.hint }),
+		...(failure.details === undefined
+			? {}
+			: { errors: failure.details.map(toIssue) }),
+		requestId: meta.requestId,
+	};
+	const headers: Record<string, string> = {
+		"content-type": "application/problem+json; charset=utf-8",
+		"cache-control": "no-store",
+	};
+	if (failure.retryable && (status === 429 || status === 503))
+		headers["retry-after"] = "1";
+	response.writeHead(status, headers);
+	response.end(JSON.stringify(problem));
+}
+
+function toIssue(detail: ErrorDetail): { pointer: string; detail: string } {
+	return { pointer: toPointer(detail.path), detail: detail.message };
+}
+
+function toPointer(path: string): string {
+	if (path.length === 0) return "";
+	const segments = path
+		.split(".")
+		.map((segment) => segment.replaceAll("~", "~0").replaceAll("/", "~1"));
+	return `/${segments.join("/")}`;
 }
 
 /** Sends a JSON payload with the given status. */
@@ -54,7 +110,7 @@ export function sendJson(
 }
 
 /** Builds an unauthenticated failure result. */
-export function unauthenticated(): Result<never> {
+export function unauthenticated(): FailResult {
 	return fail({
 		code: "UNAUTHENTICATED",
 		message: "request has no valid identity",
@@ -63,21 +119,20 @@ export function unauthenticated(): Result<never> {
 }
 
 /** Builds a forbidden failure result. */
-export function forbidden(): Result<never> {
+export function forbidden(): FailResult {
 	return fail({
 		code: "FORBIDDEN",
 		message: "this route requires the admin role",
 	});
 }
 
-/** Builds a validation failure result. */
-export function validationFailure(message: string): Result<never> {
-	return fail({ code: "VALIDATION", message });
-}
-
-/** Builds the result for an unexpected thrown error. */
-export function failureFrom(error: unknown): Result<never> {
-	return fail(toFailure(error));
+/** Builds a validation failure result for a malformed body. */
+export function validationFailure(message: string): FailResult {
+	return fail({
+		code: "VALIDATION",
+		message,
+		details: [{ path: "", message }],
+	});
 }
 
 /** Reads a JSON request body; undefined when empty. */

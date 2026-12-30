@@ -1,6 +1,7 @@
+import crypto from "node:crypto";
+import { categoryOf } from "../../../core/errors/codes.js";
 import http from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { errorMessage } from "../../../core/errors/message.js";
 import type { ApplicationPort } from "../../../core/ports/application.port.js";
 import { fail } from "../shared/result.js";
 import type { Result } from "../shared/result.js";
@@ -11,13 +12,15 @@ import {
 	type Route,
 	type RouteMatch,
 } from "./router.js";
+import { logError } from "../shared/error-log.js";
+import { toFailure } from "../shared/failures.js";
 import {
-	failureFrom,
 	forbidden,
 	readJsonBody,
 	sendResult,
 	unauthenticated,
 	validationFailure,
+	type ResponseMeta,
 } from "./respond.js";
 import { httpRoutes } from "./routes/index.js";
 
@@ -35,6 +38,7 @@ interface HttpRuntime {
 	auth: Authenticator;
 	authFlow?: AuthFlow;
 	routes: Route[];
+	log: (message: string) => void;
 }
 
 /** The parsed method and URL of one incoming request. */
@@ -99,14 +103,32 @@ export function createHttpHandler(
 			? {}
 			: { authFlow: options.authFlow }),
 		routes: options.routes ?? httpRoutes,
+		log: options.log ?? (() => {}),
 	};
-	const log = options.log ?? (() => {});
+	const log = runtime.log;
 	return async (request, response) => {
+		const target = requestTarget(request);
+		const meta: ResponseMeta = {
+			requestId: crypto.randomUUID(),
+			path: target.url.pathname,
+		};
+		response.setHeader("x-request-id", meta.requestId);
 		try {
-			await handleRequest(runtime, request, response);
+			await handleRequest(runtime, request, response, target, meta);
 		} catch (error) {
-			log(`http: unhandled error: ${errorMessage(error)}`);
-			sendResult(response, failureFrom(error));
+			const failure = toFailure(error);
+			if (isServerFailure(failure.code))
+				logError(
+					log,
+					"http",
+					{
+						requestId: meta.requestId,
+						method: target.method,
+						path: meta.path,
+					},
+					error,
+				);
+			sendResult(response, fail(failure), meta);
 		}
 	};
 }
@@ -115,11 +137,12 @@ async function handleRequest(
 	runtime: HttpRuntime,
 	request: IncomingMessage,
 	response: ServerResponse,
+	target: RequestTarget,
+	meta: ResponseMeta,
 ): Promise<void> {
-	const target = requestTarget(request);
 	if (
 		runtime.authFlow !== undefined &&
-		(await runtime.authFlow.handle(request, response, target.url))
+		(await runtime.authFlow.handle(request, response, target.url, meta))
 	)
 		return;
 	const match = matchRoute(
@@ -128,7 +151,18 @@ async function handleRequest(
 		target.url.pathname,
 	);
 	const result = await resultForMatch(runtime, request, target, match);
-	sendResult(response, result);
+	if (!result.ok && result.error.code === "INTERNAL_ERROR")
+		logError(
+			runtime.log ?? (() => {}),
+			"http",
+			{
+				requestId: meta.requestId,
+				method: target.method,
+				path: meta.path,
+			},
+			new Error(result.error.message),
+		);
+	sendResult(response, result, meta);
 }
 
 async function resultForMatch(
@@ -198,4 +232,14 @@ async function bodyFor(
 	if (method === "GET" || method === "HEAD")
 		return { ok: true, value: undefined };
 	return readJsonBody(request);
+}
+
+function isServerFailure(
+	code: import("../../../core/errors/codes.js").FailureCode,
+): boolean {
+	return (
+		categoryOf(code) === "internal" ||
+		categoryOf(code) === "upstream" ||
+		categoryOf(code) === "unavailable"
+	);
 }

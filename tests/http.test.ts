@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { devHeaderAuthenticator } from "../src/adapters/primary/http/auth.js";
 import { createHttpServer } from "../src/adapters/primary/http/server.js";
 import type { Result } from "../src/adapters/primary/shared/result.js";
+import { readApiResponse, type ApiResponse } from "./api-response.js";
 import { createApplication } from "../src/bundled.js";
 import type { InitInput } from "../src/core/schemas/init.js";
 
@@ -72,11 +73,6 @@ interface RequestOptions {
 	body?: unknown;
 }
 
-interface ApiResponse<T> {
-	status: number;
-	result: Result<T>;
-}
-
 async function api<T>(
 	base: string,
 	method: string,
@@ -101,10 +97,7 @@ async function api<T>(
 		headers,
 		body,
 	});
-	return {
-		status: response.status,
-		result: (await response.json()) as Result<T>,
-	};
+	return readApiResponse<T>(response);
 }
 
 const LOCAL = { member: "local", role: "admin" };

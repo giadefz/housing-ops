@@ -3,7 +3,8 @@ import type { ApplicationPort } from "../../../../core/ports/application.port.js
 import { errorMessage } from "../../../../core/errors/message.js";
 import { fail } from "../../shared/result.js";
 import type { Actor, Authenticator, AuthFlow } from "../auth.js";
-import { sendResult } from "../respond.js";
+import { logError } from "../../shared/error-log.js";
+import { sendResult, type ResponseMeta } from "../respond.js";
 import { clearSessionCookie, readCookie, sessionCookie } from "./cookies.js";
 import { createOidcClient, type OidcClaims } from "./oidc.js";
 import { MemoryAuthStore, pkceChallenge, randomToken } from "./session.js";
@@ -57,13 +58,13 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 			if (sessionId === null) return null;
 			return authenticateSession(sessionId);
 		},
-		async handle(request, response, url): Promise<boolean> {
+		async handle(request, response, url, meta): Promise<boolean> {
 			if (url.pathname === "/auth/login")
-				return startLogin(request, response, url);
+				return startLogin(request, response, url, meta);
 			if (url.pathname === "/auth/callback")
-				return finishLogin(request, response, url);
+				return finishLogin(request, response, url, meta);
 			if (url.pathname === "/auth/logout")
-				return logout(request, response);
+				return logout(request, response, meta);
 			return false;
 		},
 	};
@@ -108,9 +109,10 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 		request: IncomingMessage,
 		response: ServerResponse,
 		url: URL,
+		meta: ResponseMeta,
 	): Promise<boolean> {
 		if (request.method !== "GET") {
-			sendResult(response, methodNotAllowed("GET"));
+			sendResult(response, methodNotAllowed("GET"), meta);
 			return true;
 		}
 		try {
@@ -139,8 +141,13 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 			authorize.searchParams.set("code_challenge_method", "S256");
 			redirect(response, authorize.toString());
 		} catch (error) {
-			log(`keycloak login failed: ${errorMessage(error)}`);
-			sendResult(response, loginFailed());
+			logError(
+				log,
+				"keycloak",
+				{ requestId: meta.requestId, path: meta.path },
+				error,
+			);
+			sendResult(response, loginFailed(), meta);
 		}
 		return true;
 	}
@@ -149,9 +156,10 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 		request: IncomingMessage,
 		response: ServerResponse,
 		url: URL,
+		meta: ResponseMeta,
 	): Promise<boolean> {
 		if (request.method !== "GET") {
-			sendResult(response, methodNotAllowed("GET"));
+			sendResult(response, methodNotAllowed("GET"), meta);
 			return true;
 		}
 		const state = url.searchParams.get("state");
@@ -164,6 +172,7 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 					code: "UNAUTHENTICATED",
 					message: "invalid or expired login state",
 				}),
+				meta,
 			);
 			return true;
 		}
@@ -185,6 +194,7 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 						code: "FORBIDDEN",
 						message: "this identity has no invitation",
 					}),
+					meta,
 				);
 				return true;
 			}
@@ -198,8 +208,13 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 				}),
 			);
 		} catch (error) {
-			log(`keycloak callback failed: ${errorMessage(error)}`);
-			sendResult(response, loginFailed());
+			logError(
+				log,
+				"keycloak",
+				{ requestId: meta.requestId, path: meta.path },
+				error,
+			);
+			sendResult(response, loginFailed(), meta);
 		}
 		return true;
 	}
@@ -207,9 +222,10 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 	async function logout(
 		request: IncomingMessage,
 		response: ServerResponse,
+		meta: ResponseMeta,
 	): Promise<boolean> {
 		if (request.method !== "POST") {
-			sendResult(response, methodNotAllowed("POST"));
+			sendResult(response, methodNotAllowed("POST"), meta);
 			return true;
 		}
 		const sessionId = readCookie(request.headers.cookie, SESSION_COOKIE);

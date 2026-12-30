@@ -20,21 +20,47 @@ Every command prints exactly one result to stdout and logs to stderr:
 
 ```json
 { "ok": true, "version": 2, "data": {} }
-{ "ok": false, "version": 2, "error": { "code": "…", "message": "…", "hint": "…" } }
+{
+  "ok": false,
+  "version": 2,
+  "error": {
+    "code": "VALIDATION",
+    "message": "validation failed",
+    "hint": "…",
+    "details": [{ "path": "budget.max", "message": "…" }]
+  }
+}
 ```
 
 `housing-ops version` → `{ core: "0.1.0", api: 2 }`. Breaking the result shape or
 any command's `data` shape bumps `api`.
 
+Failures are typed application errors (`AppError`) carrying a stable `code`, a
+category, an optional neutral `hint`, structured `details` (e.g. validation
+issues), and a `cause` chain. Unknown errors never echo their message: the wire
+gets `{ code: "INTERNAL_ERROR", message: "internal error" }`, while the full
+chain goes to stderr/logs. Retryable storage failures surface as
+`STORAGE_UNAVAILABLE`.
+
 ## HTTP adapter
 
 `src/adapters/primary/http/` serves the same use cases over JSON HTTP. It starts
 only when `instance.yml` lists `http` (`HOUSING_OPS_HTTP_HOST` default
-`127.0.0.1`, `HOUSING_OPS_HTTP_PORT` default `3000`). It returns the same
-`ok`/`fail` result: HTTP 200 for `ok`, and the status implied by the failure
-code (`VALIDATION` 400, `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `*_NOT_FOUND`
-404, `METHOD_NOT_ALLOWED` 405, `INVALID_TRANSITION` 409, `INTERNAL_ERROR`
-500).
+`127.0.0.1`, `HOUSING_OPS_HTTP_PORT` default `3000`).
+
+- **Success** — HTTP 200 with the `ok` result envelope (`{ ok: true, version,
+  data }`, `application/json`).
+- **Failures** — RFC 9457 Problem Details (`application/problem+json`):
+  `type` (`https://housing-ops.dev/problems/<code-slug>`), `title`, `status`,
+  `detail` (safe message), `instance` (request path), plus extension members
+  `code`, optional `hint`, optional `errors: [{ pointer, detail }]` for
+  validation issues, and `requestId`. Every response carries an
+  `x-request-id` header matching `requestId`.
+- **Status** follows the error category: validation 400, unauthenticated 401,
+  forbidden 403, not found 404, method not allowed 405, conflict 409, upstream
+  502, unavailable 503 (with `Retry-After: 1` when retryable), internal 500.
+  Unknown errors return 500 with `detail: "internal error"`; the full error
+  and cause chain is logged with the request id.
 
 Authentication is one seam (`Authenticator.authenticate(request) → Actor |
 null`, `Actor = { memberId, role }`). Member routes act only on the
@@ -89,7 +115,7 @@ authenticated `memberId`; admin routes require `role: "admin"`. When
 
 `init` and `config import` stay CLI-only: the local CLI is the bootstrap trust
 root (D72). Request bodies are JSON; malformed or schema-invalid bodies return
-`VALIDATION`.
+`VALIDATION` with `errors` JSON pointers (e.g. `/budget/max`).
 
 | Command | Input | `data` on success |
 |---|---|---|

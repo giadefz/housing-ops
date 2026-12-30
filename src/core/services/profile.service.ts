@@ -1,3 +1,4 @@
+import { issueDetails } from "../errors/details.js";
 import {
 	InvalidProfileValueError,
 	ProfileExistsError,
@@ -52,7 +53,12 @@ export async function createMemberProfile(
 	if (existing !== null) throw new ProfileExistsError(request.memberId);
 	const parsed = ProfileSchema.safeParse(request.profile);
 	if (!parsed.success)
-		throw new InvalidProfileValueError(parsed.error.message);
+		throw new InvalidProfileValueError(
+			"profile does not match the schema",
+			{
+				details: issueDetails(parsed.error.issues),
+			},
+		);
 	await request.store.writeMemberProfile(request.memberId, parsed.data);
 	return { path: null, value: parsed.data };
 }
@@ -98,7 +104,12 @@ export function setProfileValue(
 	);
 	const parsed = ProfileSchema.safeParse(updated);
 	if (!parsed.success)
-		throw new InvalidProfileValueError(parsed.error.message);
+		throw new InvalidProfileValueError(
+			"profile does not match the schema",
+			{
+				details: issueDetails(parsed.error.issues),
+			},
+		);
 	return parsed.data;
 }
 

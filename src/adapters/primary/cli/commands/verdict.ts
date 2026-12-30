@@ -1,6 +1,7 @@
 import { VerdictInputSchema } from "../../../../core/schemas/requests.js";
 import type { Flags } from "../argv.js";
 import { fail, ok } from "../result.js";
+import { validationFailure } from "../../shared/validation.js";
 import { CLI_MEMBER_ID } from "../identity.js";
 import { readList, readNumber, readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";
@@ -14,8 +15,7 @@ export const verdictCommands: Record<string, CommandHandler> = {
 		if (args.rest[0] !== "set" || args.rest[1] === undefined)
 			return fail({ code: "USAGE", message: USAGE });
 		const parsed = VerdictInputSchema.safeParse(verdictRequest(args.flags));
-		if (!parsed.success)
-			return fail({ code: "VALIDATION", message: parsed.error.message });
+		if (!parsed.success) return validationFailure(parsed.error);
 		return ok(
 			await app.setVerdict({
 				memberId: CLI_MEMBER_ID,

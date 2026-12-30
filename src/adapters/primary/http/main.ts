@@ -6,6 +6,7 @@ import type { Instance } from "../../../core/schemas/instance.js";
 import { createApplication } from "../../../bundled.js";
 import { readInstance } from "../../secondary/instance.js";
 import { resolveRoot } from "../../secondary/workspace.js";
+import { installProcessGuards } from "../shared/process.js";
 import { devHeaderAuthenticator } from "./auth.js";
 import { createKeycloakAuth } from "./keycloak/auth.js";
 import { createHttpServer, type HttpServerOptions } from "./server.js";
@@ -72,6 +73,7 @@ function readPort(value: string | undefined): number {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+	installProcessGuards("housing-ops http");
 	await main().catch((error: unknown) => {
 		process.stderr.write(`housing-ops http: ${errorMessage(error)}\n`);
 		process.exit(1);

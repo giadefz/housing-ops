@@ -1,5 +1,6 @@
 import { InviteInputSchema } from "../../../../core/schemas/requests.js";
 import { fail, ok } from "../result.js";
+import { validationFailure } from "../../shared/validation.js";
 import { readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";
 
@@ -27,7 +28,6 @@ async function invite(
 		email,
 		role: readString(flags["role"]) ?? undefined,
 	});
-	if (!parsed.success)
-		return fail({ code: "VALIDATION", message: parsed.error.message });
+	if (!parsed.success) return validationFailure(parsed.error);
 	return ok(await app.inviteMember(parsed.data));
 }

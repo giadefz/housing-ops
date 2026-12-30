@@ -11,13 +11,13 @@ describe("result", () => {
 		});
 	});
 	it("fail carries code, message, and optional hint", () => {
-		expect(fail({ code: "NOPE", message: "nope" })).toEqual({
+		expect(fail({ code: "VALIDATION", message: "nope" })).toEqual({
 			ok: false,
 			version: API_VERSION,
-			error: { code: "NOPE", message: "nope" },
+			error: { code: "VALIDATION", message: "nope" },
 		});
 		const withHint = fail({
-			code: "NOPE",
+			code: "VALIDATION",
 			message: "nope",
 			hint: "try this",
 		});

@@ -3,6 +3,7 @@ import type {
 	OfferStorePort,
 	StoredOfferDetail,
 } from "../../../../core/ports/store.port.js";
+import { translateStorePort } from "../shared/errors.js";
 import { listAnalyses, recordAnalysis } from "./analysis.js";
 import { readConfig, writeConfig } from "./config.js";
 import {
@@ -71,7 +72,7 @@ export function closeStore(database: Database.Database): void {
 
 /** Binds the per-entity SQLite DAOs to the store port. */
 export function createSqliteStore(database: Database.Database): OfferStorePort {
-	return {
+	return translateStorePort({
 		saveDwelling: (dwelling) => saveDwelling(database, dwelling),
 		findDwellingByAddressKey: (addressKey) =>
 			findDwellingByAddressKey(database, addressKey),
@@ -148,7 +149,7 @@ export function createSqliteStore(database: Database.Database): OfferStorePort {
 		},
 		recordMarketOutcome: async (command) =>
 			recordMarketOutcome(database, command),
-	};
+	});
 }
 
 interface StoredOfferRow {

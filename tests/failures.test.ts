@@ -9,7 +9,7 @@ describe("toFailure", () => {
 		expect(toFailure(new OfferNotFoundError("x"))).toEqual({
 			code: "OFFER_NOT_FOUND",
 			message: "offer not found: x",
-			hint: "run housing-ops queue to list offers",
+			hint: "check the offer id",
 		});
 	});
 	it("maps a known provider error", () => {
@@ -22,9 +22,11 @@ describe("toFailure", () => {
 			code: "INTERFACE_DISABLED",
 		});
 	});
-	it("maps an unknown error to INTERNAL_ERROR", () => {
-		const failure = toFailure(new Error("boom"));
-		expect(failure.code).toBe("INTERNAL_ERROR");
-		expect(failure.message).toBe("boom");
+	it("maps an unknown error to an opaque INTERNAL_ERROR", () => {
+		const failure = toFailure(new Error("secret database detail"));
+		expect(failure).toEqual({
+			code: "INTERNAL_ERROR",
+			message: "internal error",
+		});
 	});
 });

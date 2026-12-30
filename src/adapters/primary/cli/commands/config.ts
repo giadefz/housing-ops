@@ -3,7 +3,8 @@ import { errorMessage } from "../../../../core/errors/message.js";
 import type { ApplicationPort } from "../../../../core/ports/application.port.js";
 import { ConfigSchema } from "../../../../core/schemas/config.js";
 import type { Config } from "../../../../core/schemas/config.js";
-import { fail, ok } from "../result.js";
+import { fail, ok, type FailResult } from "../result.js";
+import { validationFailure } from "../../shared/validation.js";
 import { readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";
 
@@ -37,7 +38,7 @@ async function setConfig(app: ApplicationPort, file: string | undefined) {
 			message: `cannot read config from ${file ?? "stdin"}`,
 		});
 	const parsed = parseConfig(text);
-	if (!parsed.ok) return fail({ code: "VALIDATION", message: parsed.error });
+	if (!parsed.ok) return parsed.result;
 	return ok(await app.setConfig(parsed.value));
 }
 
@@ -49,13 +50,19 @@ function readText(source: string | number): string | null {
 	}
 }
 
-type ParsedConfig = { ok: true; value: Config } | { ok: false; error: string };
+type ParsedConfig =
+	{ ok: true; value: Config } | { ok: false; result: FailResult };
 
 function parseConfig(text: string): ParsedConfig {
 	const json = parseJson(text);
-	if (!json.ok) return json;
+	if (!json.ok)
+		return {
+			ok: false,
+			result: fail({ code: "VALIDATION", message: json.error }),
+		};
 	const parsed = ConfigSchema.safeParse(json.value);
-	if (!parsed.success) return { ok: false, error: parsed.error.message };
+	if (!parsed.success)
+		return { ok: false, result: validationFailure(parsed.error) };
 	return { ok: true, value: parsed.data };
 }
 

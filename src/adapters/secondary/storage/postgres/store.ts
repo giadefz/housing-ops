@@ -5,6 +5,7 @@ import type {
 } from "../../../../core/ports/store.port.js";
 import { toDwelling } from "../shared/dwelling-row.js";
 import { toStoredOffer } from "../shared/offer-row.js";
+import { translateStorePort } from "../shared/errors.js";
 import { listAnalyses, recordAnalysis } from "./analysis.js";
 import { readConfig, writeConfig } from "./config.js";
 import { recordDeadLetter } from "./dead-letter.js";
@@ -58,7 +59,7 @@ import { rows, one } from "./batch.js";
 
 /** Binds the per-entity Postgres DAOs to the store port. */
 export function createPostgresStore(client: Client): OfferStorePort {
-	return {
+	return translateStorePort({
 		saveDwelling: (dwelling) => saveDwelling(client, dwelling),
 		findDwellingByAddressKey: (addressKey) =>
 			findDwellingByAddressKey(client, addressKey),
@@ -134,7 +135,7 @@ export function createPostgresStore(client: Client): OfferStorePort {
 			await recordDeadLetter(client, entry);
 		},
 		recordMarketOutcome: (command) => recordMarketOutcome(client, command),
-	};
+	});
 }
 
 interface StoredOfferRow {

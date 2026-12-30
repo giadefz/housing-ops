@@ -19,6 +19,7 @@ export interface AuthFlow {
 		request: IncomingMessage,
 		response: ServerResponse,
 		url: URL,
+		meta: import("./respond.js").ResponseMeta,
 	): Promise<boolean>;
 }
 

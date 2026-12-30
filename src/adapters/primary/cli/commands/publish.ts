@@ -1,5 +1,6 @@
 import { PublishInputSchema } from "../../../../core/schemas/requests.js";
 import { fail, ok } from "../result.js";
+import { validationFailure } from "../../shared/validation.js";
 import { CLI_MEMBER_ID } from "../identity.js";
 import { readNumber, readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";
@@ -15,8 +16,7 @@ export const publishCommands: Record<string, CommandHandler> = {
 			event: readString(args.flags["event"]),
 			limit: readNumber(args.flags["limit"]),
 		});
-		if (!parsed.success)
-			return fail({ code: "VALIDATION", message: parsed.error.message });
+		if (!parsed.success) return validationFailure(parsed.error);
 		return ok(
 			await app.publishNow({
 				memberId: CLI_MEMBER_ID,

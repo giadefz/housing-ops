@@ -9,6 +9,7 @@ import { createHttpServer } from "../src/adapters/primary/http/server.js";
 import { createKeycloakAuth } from "../src/adapters/primary/http/keycloak/auth.js";
 import { createOidcClient } from "../src/adapters/primary/http/keycloak/oidc.js";
 import type { Result } from "../src/adapters/primary/shared/result.js";
+import { readApiResponse } from "./api-response.js";
 import { createApplication } from "../src/bundled.js";
 import type { ApplicationPort } from "../src/core/ports/application.port.js";
 import type { InitInput } from "../src/core/schemas/init.js";
@@ -116,10 +117,8 @@ async function requestJson<T>(
 		body,
 		redirect: "manual",
 	});
-	return {
-		status: response.status,
-		result: (await response.json()) as Result<T>,
-	};
+	const parsed = await readApiResponse<T>(response);
+	return { status: parsed.status, result: parsed.result };
 }
 
 describe("keycloak auth", () => {

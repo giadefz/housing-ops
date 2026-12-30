@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { ok, type Result } from "../../shared/result.js";
-import { validationFailure } from "../respond.js";
+import { validationFailure } from "../../shared/validation.js";
 import type { RouteContext } from "../router.js";
 import type { Actor } from "../auth.js";
 
@@ -15,7 +15,7 @@ export function parseInput<T>(
 ): ParsedValue<T> {
 	const parsed = schema.safeParse(input);
 	if (!parsed.success)
-		return { ok: false, result: validationFailure(parsed.error.message) };
+		return { ok: false, result: validationFailure(parsed.error) };
 	return { ok: true, value: parsed.data };
 }
 

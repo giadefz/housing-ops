@@ -2,7 +2,8 @@ import fs from "node:fs";
 import { errorMessage } from "../../../../core/errors/message.js";
 import { InitInputSchema } from "../../../../core/schemas/init.js";
 import type { InitInput } from "../../../../core/schemas/init.js";
-import { fail, ok } from "../result.js";
+import { fail, ok, type FailResult } from "../result.js";
+import { validationFailure } from "../../shared/validation.js";
 import { readString } from "./flags.js";
 import type { CommandHandler } from "./types.js";
 
@@ -22,8 +23,7 @@ export const initCommands: Record<string, CommandHandler> = {
 				message: `cannot read input from ${file ?? "stdin"}`,
 			});
 		const parsed = parseInput(text);
-		if (!parsed.ok)
-			return fail({ code: "VALIDATION", message: parsed.error });
+		if (!parsed.ok) return parsed.result;
 		return ok(
 			await app.init({
 				input: parsed.value,
@@ -42,13 +42,18 @@ function readText(source: string | number): string | null {
 }
 
 type ParsedInput =
-	{ ok: true; value: InitInput } | { ok: false; error: string };
+	{ ok: true; value: InitInput } | { ok: false; result: FailResult };
 
 function parseInput(text: string): ParsedInput {
 	const json = parseJson(text);
-	if (!json.ok) return json;
+	if (!json.ok)
+		return {
+			ok: false,
+			result: fail({ code: "VALIDATION", message: json.error }),
+		};
 	const parsed = InitInputSchema.safeParse(json.value);
-	if (!parsed.success) return { ok: false, error: parsed.error.message };
+	if (!parsed.success)
+		return { ok: false, result: validationFailure(parsed.error) };
 	return { ok: true, value: parsed.data };
 }
 

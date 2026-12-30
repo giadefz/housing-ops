@@ -95,7 +95,11 @@ describe("member CLI", () => {
 		const invalid = await run(root, "member", "invite", "not-an-email");
 		expect(invalid).toMatchObject({
 			ok: false,
-			error: { code: "VALIDATION" },
+			error: {
+				code: "VALIDATION",
+				message: "validation failed",
+				details: [{ path: "email", message: expect.any(String) }],
+			},
 		});
 	});
 });
