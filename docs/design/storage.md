@@ -1,8 +1,11 @@
 # Storage
 
-SQLite (`data/housing.db`, WAL, single writer) behind `OfferStorePort` — the
-bundled adapter, swappable for anything implementing the port (Postgres is the
-next one). Tables mirror the model in `offer.md` and the multi-tenancy design.
+Two bundled adapters implement `OfferStorePort`: SQLite (`data/housing.db`, WAL,
+single writer) and Postgres (`src/adapters/secondary/storage/postgres/`).
+When `HOUSING_OPS_DATABASE_URL` is set the default store is Postgres;
+otherwise it is SQLite. Tables mirror the model in `offer.md` and the
+multi-tenancy design in both adapters; each adapter owns its row mappers (the
+pure domain↔row conversions live in `storage/shared/`).
 
 ## Tables
 
@@ -49,8 +52,10 @@ dwellings, and decisions into compact rows.
 
 The datastore contract lives in core (`core/ports/store.port.ts`):
 `OfferStorePort` (operations) plus `StoreFactory` / `StoreHandle` (opening a
-workspace store and closing it). The SQLite adapter implements both
-(`createSqliteStore`, `sqliteStoreFactory`); composition depends only on the
+workspace store and closing it). `StoreFactory` methods are async so networked
+stores fit the same port. The SQLite adapter implements both
+(`createSqliteStore`, `sqliteStoreFactory`); Postgres exposes
+`createPostgresStoreFactory(connectionString)`. Composition depends only on the
 port, so a new datastore is a new adapter — no core change.
 
 ## Config sources
@@ -69,13 +74,16 @@ time, so "what I want" has one home.
 
 ## Migrations
 
-Numbered migrations embedded in the store adapter (`MIGRATIONS` list). Each
+Numbered migrations embedded in each store adapter (`MIGRATIONS` list). Each
 domain object owns its table text (`<entity>.ts` with its dependencies);
 `migrate` only orders and applies them. Applied in order on open and recorded
 in `_migrations`.
 
 A fresh store creates the current tables in v1; v2 seeds the built-in admin. An
-old v1 store is detected in v2 (no `members`): it creates the new tables, seeds
-the admin, backfills decisions/pool/feed from the old offer statuses (D101),
-scopes analyses/interactions, and drops the old status columns. `validate`
-reads the schema version (without writing) and says how to resolve a mismatch.
+old SQLite v1 store is detected in v2 (no `members`): it creates the new
+tables, seeds the admin, backfills decisions/pool/feed from the old offer
+statuses (D101), scopes analyses/interactions, and drops the old status
+columns. Postgres starts on the new model and carries its own indexes in the
+table statements (feed/decision/analysis/interaction/verdict/offer lookups;
+see `.internal/plans/postgres-perf-review.md`). `validate` reads the schema
+version (without writing) and says how to resolve a mismatch.

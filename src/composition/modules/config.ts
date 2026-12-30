@@ -18,7 +18,7 @@ export function configModule(wiring: Wiring): ConfigPort {
 
 	async function initialize(input: InitInput, force: boolean) {
 		assertInstanceWritable(root, force);
-		const description = storeFactory.init(root);
+		const description = await storeFactory.init(root);
 		return withStore(storeFactory, root, (store) =>
 			initWorkspace({
 				input,

@@ -247,7 +247,7 @@ describe("onboarding end to end", () => {
 
 	it("reports a missing config and profile in an empty store", async () => {
 		const root = emptyRoot();
-		storeFactory.init(root);
+		await storeFactory.init(root);
 		const config = await cli(root, "config", "get");
 		expect(config.ok).toBe(false);
 		if (config.ok) throw new Error("expected config failure");

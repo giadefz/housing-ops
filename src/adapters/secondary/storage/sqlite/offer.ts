@@ -1,20 +1,19 @@
 import type Database from "better-sqlite3";
-import { z } from "zod";
-import { MARKETS } from "../../../../core/domain/offer.js";
-import type { Offer, Price } from "../../../../core/domain/offer.js";
-import type { TableDefinition } from "./migrate.js";
+import type { Offer } from "../../../../core/domain/offer.js";
+import {
+	toOfferRecord,
+	toStoredOffer,
+	type StoredOffer,
+} from "../shared/offer-row.js";
 import { chunks, placeholders } from "./batch.js";
+import type { TableDefinition } from "./migrate.js";
 import {
 	insertVersions,
 	listVersions,
 	listVersionsForOffers,
 } from "./offer-version.js";
-import {
-	CorruptRecordError,
-	parseEnum,
-	requireJson,
-	recordId,
-} from "./record.js";
+
+export { toStoredOffer };
 
 /** Offers table. One record per market sighting, versioned in offer_versions. */
 export const offerTable: TableDefinition = {
@@ -37,71 +36,6 @@ CREATE TABLE offers (
 );`,
 };
 
-const OfferRecordSchema = z.object({
-	id: z.string(),
-	dwelling_id: z.string(),
-	provider: z.string(),
-	listing_id: z.string(),
-	url: z.string(),
-	market: z.string(),
-	price: z.string(),
-	images: z.string(),
-	description: z.string(),
-	posted_at: z.string().nullable(),
-	fetched_at: z.string(),
-});
-
-/** Offers record DTO. JSON columns are text, absent values are null. */
-export type OfferRecord = z.infer<typeof OfferRecordSchema>;
-
-/** An offer without its versions. Versions load separately. */
-export type StoredOffer = Omit<Offer, "versions">;
-
-function toRecord(offer: Offer): OfferRecord {
-	return {
-		id: offer.id,
-		dwelling_id: offer.dwellingId,
-		provider: offer.provider,
-		listing_id: offer.listingId,
-		url: offer.url,
-		market: offer.market,
-		price: JSON.stringify(offer.price),
-		images: JSON.stringify(offer.images),
-		description: offer.description,
-		posted_at: offer.postedAt ?? null,
-		fetched_at: offer.fetchedAt,
-	};
-}
-
-export function toStoredOffer(record: unknown): StoredOffer {
-	const parsed = OfferRecordSchema.safeParse(record);
-	if (!parsed.success)
-		throw new CorruptRecordError(
-			"offers",
-			recordId(record),
-			parsed.error.message,
-		);
-	const valid = parsed.data;
-	return {
-		id: valid.id,
-		dwellingId: valid.dwelling_id,
-		provider: valid.provider,
-		listingId: valid.listing_id,
-		url: valid.url,
-		market: parseEnum("offers", valid.id, "market", valid.market, MARKETS),
-		price: requireJson<Price>("offers", valid.id, "price", valid.price),
-		images: requireJson<string[]>(
-			"offers",
-			valid.id,
-			"images",
-			valid.images,
-		),
-		description: valid.description,
-		postedAt: valid.posted_at ?? undefined,
-		fetchedAt: valid.fetched_at,
-	};
-}
-
 /** Writes an offer record and any new versions. Re-writing is idempotent. */
 export function writeOffer(database: Database.Database, offer: Offer): void {
 	upsertOfferRecord(database, offer);
@@ -118,7 +52,7 @@ export async function saveOffer(
 }
 
 function upsertOfferRecord(database: Database.Database, offer: Offer): void {
-	const record = toRecord(offer);
+	const record = toOfferRecord(offer);
 	database
 		.prepare(
 			`INSERT INTO offers (id, dwelling_id, provider, listing_id, url, market, price, images, description, posted_at, fetched_at)

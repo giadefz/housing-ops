@@ -22,7 +22,7 @@ export async function withStore<T>(
 	root: string,
 	use: (store: OfferStorePort) => Promise<T>,
 ): Promise<T> {
-	const handle = storeFactory.open(root);
+	const handle = await storeFactory.open(root);
 	try {
 		return await use(handle.store);
 	} finally {
@@ -35,10 +35,10 @@ export async function readStoreSnapshot(
 	storeFactory: StoreFactory,
 	root: string,
 ): Promise<StoreSnapshot> {
-	const description = storeFactory.describe(root);
+	const description = await storeFactory.describe(root);
 	if (description.schemaVersion === null)
 		return { config: null, profile: null, members: [] };
-	const handle = storeFactory.open(root);
+	const handle = await storeFactory.open(root);
 	try {
 		return {
 			...(await readSnapshotConfig(handle.store)),

@@ -237,7 +237,7 @@ export interface StoreDescription {
 export interface StoreFactory {
 	/** The schema version this factory migrates to. */
 	targetSchemaVersion: number;
-	open(workspaceRoot: string): StoreHandle;
-	describe(workspaceRoot: string): StoreDescription;
-	init(workspaceRoot: string): StoreDescription;
+	open(workspaceRoot: string): Promise<StoreHandle>;
+	describe(workspaceRoot: string): Promise<StoreDescription>;
+	init(workspaceRoot: string): Promise<StoreDescription>;
 }

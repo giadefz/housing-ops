@@ -1,19 +1,14 @@
 import type Database from "better-sqlite3";
-import { z } from "zod";
-import {
-	MARKET_STATUSES,
-	USER_STATUSES,
-	type Decision,
-} from "../../../../core/domain/decision.js";
+import type { Decision } from "../../../../core/domain/decision.js";
 import type {
 	MemberOffer,
 	OfferStatusQuery,
 } from "../../../../core/ports/store.port.js";
-import type { TableDefinition } from "./migrate.js";
+import { toDecision, toDecisionRecord } from "../shared/decision-row.js";
 import { chunks, placeholders } from "./batch.js";
+import type { TableDefinition } from "./migrate.js";
 import { toStoredOffer } from "./offer.js";
 import { listVersionsForOffers } from "./offer-version.js";
-import { CorruptRecordError, parseEnum } from "./record.js";
 
 /** Decisions table. One member's durable standing on one offer. */
 export const decisionTable: TableDefinition = {
@@ -29,77 +24,12 @@ CREATE TABLE decisions (
 );`,
 };
 
-const DecisionRecordSchema = z.object({
-	member_id: z.string(),
-	offer_id: z.string(),
-	market_status: z.string().nullable(),
-	user_status: z.string(),
-});
-
-/** Decisions record DTO. */
-export type DecisionRecord = z.infer<typeof DecisionRecordSchema>;
-
-function toRecord(decision: Decision): DecisionRecord {
-	return {
-		member_id: decision.memberId,
-		offer_id: decision.offerId,
-		market_status: decision.marketStatus ?? null,
-		user_status: decision.userStatus,
-	};
-}
-
-function toDomain(record: unknown): Decision {
-	const parsed = DecisionRecordSchema.safeParse(record);
-	if (!parsed.success)
-		throw new CorruptRecordError(
-			"decisions",
-			decisionKey(record),
-			parsed.error.message,
-		);
-	const valid = parsed.data;
-	const marketStatus =
-		valid.market_status === null
-			? undefined
-			: parseEnum(
-					"decisions",
-					decisionKey(record),
-					"market_status",
-					valid.market_status,
-					MARKET_STATUSES,
-				);
-	return {
-		memberId: valid.member_id,
-		offerId: valid.offer_id,
-		userStatus: parseEnum(
-			"decisions",
-			decisionKey(record),
-			"user_status",
-			valid.user_status,
-			USER_STATUSES,
-		),
-		...(marketStatus === undefined ? {} : { marketStatus }),
-	};
-}
-
-function decisionKey(record: unknown): string {
-	if (
-		typeof record === "object" &&
-		record !== null &&
-		"member_id" in record &&
-		"offer_id" in record
-	) {
-		const { member_id, offer_id } = record as Record<string, unknown>;
-		return `${String(member_id)}:${String(offer_id)}`;
-	}
-	return "unknown";
-}
-
 /** Inserts a decision, or replaces its statuses. Synchronous core of saveDecision. */
 export function writeDecision(
 	database: Database.Database,
 	decision: Decision,
 ): void {
-	const record = toRecord(decision);
+	const record = toDecisionRecord(decision);
 	database
 		.prepare(
 			`INSERT INTO decisions (member_id, offer_id, market_status, user_status)
@@ -132,7 +62,7 @@ export function findDecision(
 	const record: unknown = database
 		.prepare("SELECT * FROM decisions WHERE member_id = ? AND offer_id = ?")
 		.get(memberId, offerId);
-	return record === undefined ? null : toDomain(record);
+	return record === undefined ? null : toDecision(record);
 }
 
 /** Finds a member's decisions for the given offers in one lookup. */
@@ -149,7 +79,7 @@ export async function findDecisions(
 				`SELECT * FROM decisions WHERE member_id = ? AND offer_id IN (${placeholders(batch.length)})`,
 			)
 			.all(memberId, ...batch);
-		decisions.push(...records.map((record) => toDomain(record)));
+		decisions.push(...records.map((record) => toDecision(record)));
 	}
 	return decisions;
 }
@@ -164,7 +94,7 @@ export function listDecisions(
 			"SELECT * FROM decisions WHERE member_id = ? ORDER BY offer_id",
 		)
 		.all(memberId);
-	return records.map((record) => toDomain(record));
+	return records.map((record) => toDecision(record));
 }
 
 /** Lists every member's decision on one offer, in member id order. */
@@ -177,7 +107,7 @@ export function listDecisionsForOffer(
 			"SELECT * FROM decisions WHERE offer_id = ? ORDER BY member_id",
 		)
 		.all(offerId);
-	return records.map((record) => toDomain(record));
+	return records.map((record) => toDecision(record));
 }
 
 /** Loads a member's offers matching the query's market status, newest first, in two queries. */
@@ -201,7 +131,7 @@ export async function listMemberOffers(
 		.all(memberId, query.status, query.limit);
 	const stored = records.map((record) => ({
 		offer: toStoredOffer(record),
-		decision: toDomain(record),
+		decision: toDecision(record),
 	}));
 	const versions = listVersionsForOffers(
 		database,

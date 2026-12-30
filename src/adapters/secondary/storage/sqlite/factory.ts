@@ -13,7 +13,7 @@ import { closeStore, createSqliteStore, openStore } from "./store.js";
 /** Opens, creates, and describes the workspace SQLite database. */
 export const sqliteStoreFactory: StoreFactory = {
 	targetSchemaVersion: SCHEMA_VERSION,
-	open(workspaceRoot: string): StoreHandle {
+	async open(workspaceRoot: string): Promise<StoreHandle> {
 		const file = databasePath(workspaceRoot);
 		if (!fs.existsSync(file))
 			throw new StoreNotInitializedError(workspaceRoot);
@@ -23,13 +23,13 @@ export const sqliteStoreFactory: StoreFactory = {
 			close: () => closeStore(database),
 		};
 	},
-	describe(workspaceRoot: string): StoreDescription {
+	async describe(workspaceRoot: string): Promise<StoreDescription> {
 		return {
 			location: DATABASE_FILE,
 			schemaVersion: readSchemaVersion(databasePath(workspaceRoot)),
 		};
 	},
-	init(workspaceRoot: string): StoreDescription {
+	async init(workspaceRoot: string): Promise<StoreDescription> {
 		return initDatabase(workspaceRoot);
 	},
 };

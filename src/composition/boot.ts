@@ -9,7 +9,7 @@ export async function bootApplication(
 	const snapshot = await readStoreSnapshot(dependencies.storeFactory, root);
 	const workspace = dependencies.readWorkspaceFiles({
 		root,
-		store: dependencies.storeFactory.describe(root),
+		store: await dependencies.storeFactory.describe(root),
 		expectedSchemaVersion: dependencies.storeFactory.targetSchemaVersion,
 	});
 	return { ...snapshot, workspace };
