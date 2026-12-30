@@ -378,3 +378,47 @@
 	border-radius: 18px;
 	white-space: normal;
 }
+
+.sounds {
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 52px;
+	margin-bottom: 14px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: #fff;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.sounds input {
+	appearance: none;
+	width: 46px;
+	height: 28px;
+	padding: 3px;
+	border-radius: 99px;
+	background: #8491a5;
+	cursor: pointer;
+	transition: background 0.18s;
+}
+
+.sounds input::before {
+	content: "";
+	display: block;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	background: #fff;
+	transition: transform 0.24s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.sounds input:checked {
+	background: #0d8a62;
+}
+
+.sounds input:checked::before {
+	transform: translateX(18px);
+}

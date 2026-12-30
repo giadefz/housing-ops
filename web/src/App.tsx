@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { cheer, play } from "./fx/play";
 import { placeLabel, priceLabel, titleOf } from "./model/format";
 import type {
 	Choice,
@@ -152,7 +153,14 @@ export function App({ source }: { source: HomeSource }) {
 			undone.current = undefined;
 			setReturned(null);
 			setLastVote({ card: top, action });
-			navigator.vibrate?.(12);
+			if (action === "like")
+				cheer("yes", document.querySelector(".heart .disc"), {
+					count: 10,
+					up: 560,
+					wide: 130,
+					shapes: ["heart"],
+				});
+			else play(action === "pass" ? "no" : "save");
 			show({ ...current, cards: current.cards.slice(1) });
 			if (!reducedMotion) {
 				setLeaving((all) => [...all, { card: top, action, key }]);
@@ -181,6 +189,7 @@ export function App({ source }: { source: HomeSource }) {
 	const undo = useCallback(async () => {
 		if (!lastVote || !shown.current) return;
 		const { card } = lastVote;
+		play("back");
 		setLastVote(null);
 		putBack(lastVote);
 		setNotice(`Vote removed. Back to ${titleOf(card.home)}.`);
@@ -204,6 +213,7 @@ export function App({ source }: { source: HomeSource }) {
 	const requestViewing = useCallback(
 		async (card: DeckCard) => {
 			await source.requestViewing(card);
+			play("save");
 			setSheet({ ...card, viewingRequested: true });
 			setNotice(`Viewing requested: ${titleOf(card.home)}.`);
 			void refresh();

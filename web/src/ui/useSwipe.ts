@@ -18,15 +18,21 @@ interface Drag {
 	moved: boolean;
 	cancelled: boolean;
 	fromEdge: boolean;
+	/** 1 when it is held by its upper half, -1 by the lower one: it turns around the finger. */
+	lever: 1 | -1;
+	near: boolean;
 	trail: { t: number; x: number; y: number }[];
 }
 
 interface Options {
 	onSwipe: (choice: Choice) => void;
 	onDragging: (dragging: boolean) => void;
+	/** The card has come far enough: letting it go now is a vote. */
+	onNear: () => void;
 }
 
-function paint(card: HTMLElement, dx: number, dy: number): void {
+/** Gives back whether letting go here is a vote. */
+function paint({ card, lever }: Drag, dx: number, dy: number): boolean {
 	const width = card.offsetWidth;
 	const down = dy > 0 ? dy * 0.25 : dy;
 	const up = Math.abs(dy) > Math.abs(dx) ? -dy : 0;
@@ -34,7 +40,8 @@ function paint(card: HTMLElement, dx: number, dy: number): void {
 	const clamp = (v: number) => String(Math.min(1, Math.max(0, v / reach)));
 	card.style.setProperty("--dx", `${dx}px`);
 	card.style.setProperty("--dy", `${down}px`);
-	card.style.setProperty("--turn", `${(dx / width) * 12}deg`);
+	card.style.setProperty("--turn", `${(dx / width) * 12 * lever}deg`);
+	card.style.setProperty("--swing", `${(dx / width) * 16}deg`);
 	card.style.setProperty("--like", up > 0 ? "0" : clamp(dx));
 	card.style.setProperty("--pass", up > 0 ? "0" : clamp(-dx));
 	card.style.setProperty("--favourite", clamp(up));
@@ -44,11 +51,17 @@ function paint(card: HTMLElement, dx: number, dy: number): void {
 	around.setProperty("--pull-like", up > 0 ? "0" : clamp(dx));
 	around.setProperty("--pull-pass", up > 0 ? "0" : clamp(-dx));
 	around.setProperty("--pull-favourite", clamp(up));
+	return Math.max(Math.abs(dx), up) >= reach;
 }
 
 function release(card: HTMLElement): void {
 	card.classList.remove("dragging");
 	card.removeAttribute("style");
+}
+
+function isLow(card: HTMLElement, y: number): boolean {
+	const { top, height } = card.getBoundingClientRect();
+	return y > top + height / 2;
 }
 
 /** Which vote the finger asked for when it lifted, if any. */
@@ -121,7 +134,10 @@ export function useSwipe(
 				y: event.clientY,
 			});
 			if (drag.trail.length > 24) drag.trail.shift();
-			if (!drag.fromEdge) paint(drag.card, dx, dy);
+			if (drag.fromEdge) return;
+			const near = paint(drag, dx, dy);
+			if (near && !drag.near) latest.current.onNear();
+			drag.near = near;
 		};
 
 		const up = (event: PointerEvent) => {
@@ -177,6 +193,8 @@ export function useSwipe(
 				fromEdge:
 					event.clientX < EDGE ||
 					event.clientX > window.innerWidth - EDGE,
+				lever: isLow(card, event.clientY) ? -1 : 1,
+				near: false,
 				trail: [
 					{
 						t: event.timeStamp,

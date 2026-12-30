@@ -1,3 +1,5 @@
+import { useState } from "preact/hooks";
+import { play, setSounds, soundsOn } from "../fx/play";
 import type { Digest, FeatureCount, PriceStats } from "../model/types";
 
 function money(amount: number, currency: string): string {
@@ -121,11 +123,33 @@ export function Profile({ digest }: { digest: Digest }) {
 					</div>
 				</dl>
 			</section>
+			<Sounds />
 			<form method="post" action="/auth/logout">
 				<button type="submit" class="secondary">
 					Sign out
 				</button>
 			</form>
 		</main>
+	);
+}
+
+function Sounds() {
+	const [on, setOn] = useState(soundsOn);
+	return (
+		<label class="sounds">
+			<input
+				type="checkbox"
+				role="switch"
+				checked={on}
+				onChange={(event) => {
+					const next = event.currentTarget.checked;
+					setSounds(next);
+					setOn(next);
+					// The answer to the switch is a sound.
+					play("yes");
+				}}
+			/>
+			Sounds
+		</label>
 	);
 }

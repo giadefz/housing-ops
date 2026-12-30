@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { clear } from "../fx/burst";
+import { cheer, play, readySounds } from "../fx/play";
 import type { Choice, Deck, DeckCard } from "../model/types";
 import { HomeCard, type Action } from "../ui/HomeCard";
 import { CrossIcon, HeartIcon, RewindIcon, StarIcon } from "../ui/Icons";
@@ -41,6 +43,8 @@ export function Explore(props: Props) {
 	const [popped, setPopped] = useState<Action | null>(null);
 	const lastLeft = leaving.at(-1);
 	useEffect(() => setPopped(lastLeft?.action ?? null), [lastLeft?.key]);
+	useEffect(readySounds, []);
+	useEffect(() => clear, []);
 	const stack = useRef<HTMLDivElement>(null);
 	const [top, next] = deck.cards;
 	const latest = useRef(props);
@@ -49,6 +53,12 @@ export function Explore(props: Props) {
 	// When the deck runs out the focus goes where the next step is.
 	const onward = useRef<HTMLButtonElement>(null);
 	const over = !top;
+	// The last home has just gone: only when it goes under the member's eyes.
+	const had = useRef(false);
+	useEffect(() => {
+		if (had.current && over) cheer("done", stack.current, { count: 40 });
+		had.current = !over;
+	}, [over]);
 	useEffect(() => {
 		if (over && !blocked)
 			requestAnimationFrame(() => onward.current?.focus());
@@ -57,6 +67,7 @@ export function Explore(props: Props) {
 	useSwipe(stack, {
 		onSwipe: (choice: Choice) => props.onVote(choice),
 		onDragging: props.onDragging,
+		onNear: () => play("near"),
 	});
 
 	useEffect(() => {
