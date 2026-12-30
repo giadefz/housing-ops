@@ -41,6 +41,7 @@ import {
 import { listInvites, resolveMemberIdentity, saveInvite } from "./identity.js";
 import { listInteractions, recordInteraction } from "./interaction.js";
 import { recordMarketOutcome } from "./market-event.js";
+import { listMatches } from "./match.js";
 import { listMembers } from "./member.js";
 import { readMemberProfile, writeMemberProfile } from "./member-profile.js";
 import {
@@ -129,6 +130,7 @@ export function createPostgresStore(client: Client): OfferStorePort {
 			listInteractions(client, memberId, offerId),
 		listQueue: (memberId, query) => listQueue(client, memberId, query),
 		countQueue: (memberId, view) => countQueue(client, memberId, view),
+		listMatches: (memberId) => listMatches(client, memberId),
 		loadDigest: (memberId) => loadDigest(client, memberId),
 		listStoredOffers: (limit) => listStoredOffers(client, limit),
 		startRun: (provider) => startRun(client, provider),

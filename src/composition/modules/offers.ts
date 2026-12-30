@@ -5,12 +5,13 @@ import {
 	fillFeed,
 	getFeedStatus,
 } from "../../core/services/feed.service.js";
+import { listMatches } from "../../core/services/match.service.js";
 import { getOffer } from "../../core/services/offer.service.js";
 import { listQueue } from "../../core/services/queue.service.js";
 import { memberProfile, withStore } from "../store.js";
 import type { Wiring } from "../types.js";
 
-/** Offer reads and the member's feed. */
+/** Offer reads, the member's feed, and their matches. */
 export function offersModule(wiring: Wiring): OffersPort {
 	const { root, storeFactory, events, filters, runtime, pack } = wiring;
 	return {
@@ -25,6 +26,10 @@ export function offersModule(wiring: Wiring): OffersPort {
 					memberId: input.memberId,
 					input: input.queue,
 				}),
+			),
+		listMatches: (input) =>
+			withStore(storeFactory, root, (store) =>
+				listMatches({ store, memberId: input.memberId }),
 			),
 		getFeedStatus: (input) =>
 			withStore(storeFactory, root, (store) =>

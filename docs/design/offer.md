@@ -67,6 +67,15 @@ Analyses, interactions, and market events are append-only; the decision holds
 the current status. A favorited listing flipping to `gone` is surfaced
 explicitly in the next review session ("you may have missed this one").
 
+## Matches
+
+A match is an offer that two or more members like: each one's user status is
+`favorited`, `viewing_requested`, or `visited`. It is read from the decisions,
+never stored, so there is no second state to keep in step: when a member changes
+their mind the match is gone. A member only learns of another's reaction once
+they like the offer too. A closed offer stays a match and carries its market
+status.
+
 ## Staleness and delisting
 
 A scan is a snapshot, not a source of truth about absence: search results can

@@ -44,6 +44,7 @@ import { listInteractions, recordInteraction } from "./interaction.js";
 import { listMembers } from "./member.js";
 import { readMemberProfile, writeMemberProfile } from "./member-profile.js";
 import { recordMarketOutcome } from "./market-event.js";
+import { listMatches } from "./match.js";
 import { migrate } from "./migrate.js";
 import {
 	findOffer,
@@ -142,6 +143,7 @@ export function createSqliteStore(database: Database.Database): OfferStorePort {
 			listQueue(database, memberId, query),
 		countQueue: async (memberId, view) =>
 			countQueue(database, memberId, view),
+		listMatches: async (memberId) => listMatches(database, memberId),
 		loadDigest: async (memberId) => loadDigest(database, memberId),
 		listStoredOffers: async (limit) => listStoredOffers(database, limit),
 		startRun: (provider) => startRun(database, provider),

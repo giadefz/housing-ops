@@ -7,7 +7,10 @@ import { createKeycloakAuth } from "../src/adapters/primary/http/keycloak/auth.j
 import type { Result } from "../src/adapters/primary/shared/result.js";
 import { readApiResponse } from "./api-response.js";
 import { createApplication } from "../src/bundled.js";
-import type { ApplicationPort } from "../src/core/ports/application.port.js";
+import type {
+	ApplicationPort,
+	MatchesResult,
+} from "../src/core/ports/application.port.js";
 import type { Config } from "../src/core/schemas/config.js";
 import type { InitInput } from "../src/core/schemas/init.js";
 import { startFakeIdp, TEST_CLIENT_ID, type FakeIdp } from "./fake-oidc.js";
@@ -361,6 +364,17 @@ describe("multi-member end to end through the HTTP API", () => {
 			ok: true,
 			data: { userStatus: "favorited" },
 		});
+		const matchesOf = async (session: Session) => {
+			const { result } = await api<MatchesResult>(
+				stack.base,
+				"GET",
+				"/me/matches",
+				{ session },
+			);
+			if (!result.ok) throw new Error("matches failed");
+			return result.data.matches;
+		};
+		expect(await matchesOf(alice)).toEqual([]);
 
 		const aliceOffer = await api<{
 			decision?: { marketStatus?: string; userStatus: string };
@@ -403,6 +417,18 @@ describe("multi-member end to end through the HTTP API", () => {
 			ok: true,
 			data: { unjudged: 1, judged: 0 },
 		});
+
+		await api(stack.base, "POST", `/me/offers/${cheapId}/interactions`, {
+			session: alice,
+			body: { action: "favorited" },
+		});
+		expect(await matchesOf(alice)).toMatchObject([
+			{ offer: { id: cheapId }, likedBy: [{ name: "Bob" }] },
+		]);
+		expect(await matchesOf(bob)).toMatchObject([
+			{ offer: { id: cheapId }, likedBy: [{ name: "Alice" }] },
+		]);
+		expect(await matchesOf(admin)).toEqual([]);
 
 		const forbidden = await api(stack.base, "GET", "/admin/config", {
 			session: alice,

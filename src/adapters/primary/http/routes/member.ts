@@ -115,6 +115,17 @@ export const memberRoutes: Route[] = [
 	},
 	{
 		method: "GET",
+		path: "/me/matches",
+		access: "member",
+		handle: async (context) =>
+			ok(
+				await context.app.listMatches({
+					memberId: requireActor(context).memberId,
+				}),
+			),
+	},
+	{
+		method: "GET",
 		path: "/me/offers/:id",
 		access: "member",
 		handle: async (context) =>

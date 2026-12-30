@@ -13,6 +13,7 @@ import {
 	createSqliteStore,
 	openStore,
 } from "../src/adapters/secondary/storage/sqlite/store.js";
+import { interact } from "../src/core/services/interaction.service.js";
 import { listQueue } from "../src/core/services/queue.service.js";
 
 let cleanups: Array<() => void> = [];
@@ -216,6 +217,65 @@ describe("queue", () => {
 				limit: 10,
 			}),
 		).toEqual([]);
+	});
+});
+
+describe("matches", () => {
+	it("matches an offer only while two members like it", async () => {
+		const { store } = testStore();
+		await seed(store);
+		await store.saveOffer({
+			...offerFixture(),
+			id: "offer-2",
+			listingId: "def",
+		});
+		const join = async (name: string): Promise<string> => {
+			const email = `${name}@example.com`;
+			const createdAt = "2026-10-04T00:00:00.000Z";
+			await store.saveInvite({ email, role: "member", createdAt });
+			const member = await store.resolveMemberIdentity(
+				{ subject: name, email, name },
+				createdAt,
+			);
+			return member?.id ?? "";
+		};
+		const alice = await join("alice");
+		const bob = await join("bob");
+		const clock = { now: () => "2026-10-05T00:00:00.000Z" };
+		const react = (
+			memberId: string,
+			offerId: string,
+			action: Interaction["action"],
+		) => interact({ store, clock, memberId, offerId, input: { action } });
+
+		await react(alice, "offer-1", "favorited");
+		await react(bob, "offer-1", "viewed");
+		expect(await store.listMatches(alice)).toEqual([]);
+		expect(await store.listMatches(bob)).toEqual([]);
+
+		await react(bob, "offer-1", "favorited");
+		clock.now = () => "2026-10-06T00:00:00.000Z";
+		await react(alice, "offer-2", "favorited");
+		await react(bob, "offer-2", "favorited");
+		await react(bob, "offer-2", "viewing-requested");
+		expect(await store.listMatches(alice)).toMatchObject([
+			{
+				offer: { id: "offer-2", userStatus: "favorited" },
+				likedBy: [
+					{
+						memberId: bob,
+						name: "bob",
+						userStatus: "viewing_requested",
+					},
+				],
+			},
+			{ offer: { id: "offer-1" }, likedBy: [{ memberId: bob }] },
+		]);
+
+		await react(bob, "offer-2", "rejected");
+		expect(
+			(await store.listMatches(alice)).map(({ offer }) => offer.id),
+		).toEqual(["offer-1"]);
 	});
 });
 

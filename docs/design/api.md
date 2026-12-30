@@ -101,6 +101,7 @@ authenticated `memberId`; admin routes require `role: "admin"`. When
 | `POST /me/feed/fill` | member | `feed fill` |
 | `DELETE /me/feed` | member | `feed empty` |
 | `GET /me/queue?status=&limit=` | member | `queue` |
+| `GET /me/matches` | member | `match list` |
 | `GET /me/offers/:id` | member | `offer get` — includes `offer`, `dwelling`, decision, feed, analyses, interactions, verdicts |
 | `POST /me/offers/:id/verdict` | member | `verdict set` |
 | `POST /me/offers/:id/interactions` | member | `interact` |
@@ -136,6 +137,7 @@ root (D72). Request bodies are JSON; malformed or schema-invalid bodies return
 | `feed fill` | — | `{ total, unjudged, judged, added, hasMore }` — fills from pool batches below the cursor (skips batches with nothing eligible) |
 | `feed empty` | — | `{ total, unjudged, judged }` — clears the feed and cursor |
 | `queue [--status view] [--limit n]` | flags | `{ offers: [OfferSummary], total }` — default view `to-evaluate`, limit 20 |
+| `match list` | — | `{ matches: [{ offer: OfferSummary, likedBy: [{ memberId, name, userStatus }] }] }` — offers this member and at least one other both like, newest match first |
 | `offer get <id>` | id | `{ offer, decision?, feed?, analyses, interactions, verdicts }` |
 | `verdict set <id> --tier triage\|analyse --verdict screened\|shortlist\|reject\|hold --reason text [--pros a,b] [--cons a,b] [--price-assessment text] [--red-flags a,b] [--recommendation text] [--confidence 0-1]` | id + fields | `{ analysisId }` |
 | `interact <id> --action viewed\|favorited\|rejected\|viewing-requested\|visited\|shared [--reason text]` | id + fields | `{ interactionId, userStatus }` |

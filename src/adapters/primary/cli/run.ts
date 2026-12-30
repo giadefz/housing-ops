@@ -7,6 +7,7 @@ import { help } from "./commands/help.js";
 import { feedCommands } from "./commands/feed.js";
 import { filterCommands } from "./commands/filter.js";
 import { interactCommands } from "./commands/interact.js";
+import { matchCommands } from "./commands/match.js";
 import { offerCommands } from "./commands/offer.js";
 import { profileCommands } from "./commands/profile.js";
 import { providerCommands } from "./commands/provider.js";
@@ -29,6 +30,7 @@ const commandHandlers: Record<string, CommandHandler> = {
 	...providerCommands,
 	...filterCommands,
 	...queueCommands,
+	...matchCommands,
 	...feedCommands,
 	...verdictCommands,
 	...interactCommands,

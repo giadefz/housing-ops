@@ -15,6 +15,7 @@ const commands = [
 		status: "implemented",
 	},
 	{ name: "queue", status: "implemented" },
+	{ name: "match list", status: "implemented" },
 	{ name: "feed status", status: "implemented" },
 	{ name: "feed fill", status: "implemented" },
 	{ name: "feed empty", status: "implemented" },

@@ -82,6 +82,19 @@ export interface OfferSummary {
 	fetchedAt: string;
 }
 
+/** Another member who likes the same offer. */
+export interface MatchPartner {
+	memberId: string;
+	name: string;
+	userStatus: UserStatus;
+}
+
+/** An offer the member likes, with the other members who like it too. */
+export interface MatchedOffer {
+	offer: OfferSummary;
+	likedBy: MatchPartner[];
+}
+
 /** One value with how often it occurred. */
 export interface FeatureCount {
 	value: string;
@@ -218,6 +231,7 @@ export interface OfferStorePort {
 	listInteractions(memberId: string, offerId: string): Promise<Interaction[]>;
 	listQueue(memberId: string, query: QueueViewQuery): Promise<OfferSummary[]>;
 	countQueue(memberId: string, view: QueueView): Promise<number>;
+	listMatches(memberId: string): Promise<MatchedOffer[]>;
 	loadDigest(memberId: string): Promise<DigestData>;
 	listStoredOffers(limit: number): Promise<StoredOfferDetail[]>;
 	startRun(provider: string): Promise<string>;

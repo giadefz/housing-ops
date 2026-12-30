@@ -20,7 +20,7 @@ import type {
 	VerdictInput,
 } from "../schemas/requests.js";
 import type { Identity, Invite, Member } from "../domain/member.js";
-import type { FeatureCount, OfferSummary } from "./store.port.js";
+import type { FeatureCount, MatchedOffer, OfferSummary } from "./store.port.js";
 
 /** Core and api versions, for compatibility checks between core and interfaces. */
 export interface VersionInfo {
@@ -138,6 +138,11 @@ export interface ScanResult {
 export interface QueueResult {
 	offers: OfferSummary[];
 	total: number;
+}
+
+/** Every offer the member and somebody else both like, newest match first. */
+export interface MatchesResult {
+	matches: MatchedOffer[];
 }
 
 /** The id of the recorded judgment. */
@@ -288,10 +293,11 @@ export interface ConfigPort {
 	setProfile(input: ProfileSetQuery): Promise<ProfileSetResult>;
 }
 
-/** Offer reads and the member's feed. */
+/** Offer reads, the member's feed, and their matches. */
 export interface OffersPort {
 	getOffer(input: OfferQuery): Promise<OfferDetail>;
 	listQueue(input: QueueQuery): Promise<QueueResult>;
+	listMatches(input: MemberQuery): Promise<MatchesResult>;
 	getFeedStatus(input: MemberQuery): Promise<FeedStatus>;
 	fillFeed(input: MemberQuery): Promise<FeedFillResult>;
 	emptyFeed(input: MemberQuery): Promise<FeedStatus>;

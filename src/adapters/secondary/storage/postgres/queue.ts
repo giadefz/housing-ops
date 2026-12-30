@@ -7,7 +7,8 @@ import type {
 import { toSummary } from "../shared/queue-row.js";
 import { countFrom, one, rows } from "./batch.js";
 
-const SUMMARY_COLUMNS = `o.id AS id, o.provider AS provider, o.price AS price,
+/** The columns `toSummary` reads, from offers `o`, dwellings `d`, and the member's decision `dec`. */
+export const SUMMARY_COLUMNS = `o.id AS id, o.provider AS provider, o.price AS price,
 	dec.market_status AS status, COALESCE(dec.user_status, 'none') AS user_status,
 	o.fetched_at AS fetched_at,
 	d.address AS address, d.size AS size, d.rooms AS rooms, d.layout AS layout`;
