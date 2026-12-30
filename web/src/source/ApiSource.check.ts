@@ -233,6 +233,62 @@ describe("ApiSource", () => {
 		expect(calls).toHaveLength(2);
 	});
 
+	it("reads the price moves, the last check of each rule and the agent's notes", async () => {
+		const { offer, dwelling } = offerDetail("o1");
+		const read = (day: string, amount: number) => ({
+			fetchedAt: `2026-10-${day}`,
+			price: { amount },
+		});
+		const analysis = (id: string, author: string, createdAt: string) => ({
+			id,
+			author,
+			createdAt,
+			verdict: "hold",
+			reason: id,
+			pros: [],
+			cons: [],
+		});
+		mockFetch(() => ({
+			body: {
+				ok: true,
+				version: 2,
+				data: {
+					offer: {
+						...offer,
+						versions: [
+							read("01", 2200),
+							read("02", 2200),
+							read("03", 2000),
+						],
+					},
+					dwelling,
+					verdicts: [
+						{
+							filterId: "size",
+							outcome: "skip",
+							reason: "unknown",
+						},
+						{ filterId: "size", outcome: "pass", reason: "" },
+					],
+					analyses: [
+						analysis("old", "agent", "2026-10-01"),
+						analysis("mine", "user", "2026-10-02"),
+						analysis("new", "agent", "2026-10-03"),
+					],
+				},
+			},
+		}));
+		const card = await new ApiSource().home("o1");
+		expect(card.home.prices).toEqual([
+			{ amount: 2200, since: "2026-10-01" },
+			{ amount: 2000, since: "2026-10-03" },
+		]);
+		expect(card.checks).toEqual([
+			{ rule: "size", outcome: "pass", reason: "" },
+		]);
+		expect(card.notes?.map(({ id }) => id)).toEqual(["new", "old"]);
+	});
+
 	it("reads a match with who likes it and whether it left the market", async () => {
 		mockFetch((call) => ({
 			body: {

@@ -46,10 +46,24 @@ the compose setup serves the built app on `http://localhost:3000`.
 
 There is no chat: housing-ops has no messages.
 
+## On screen
+
+- The photo of the home to vote is the whole screen. A tap on it opens the home;
+  its two sides turn the photos.
+- An open home shows every fact the API has: price moves, the checks against the
+  profile and the agent's notes too (`factsOf` in `src/model/format.ts`). A photo
+  goes full screen, with pinch, wheel, double tap or buttons to zoom
+  (`src/ui/PhotoViewer.tsx`, its arithmetic in `src/ui/zoom.ts`).
+- Votes and matches move, sound and buzz (`src/fx/`). The sounds are made in the
+  browser, with no files, and have a switch in the profile. Nothing moves for who
+  asks for reduced motion.
+
 ## Known limits
 
 - The deck shows 20 homes at a time; new offers appear after a scan.
 - After a reload, a home whose vote was taken back waits behind the new ones.
 - Which matches were already celebrated is remembered per browser.
+- Daft listings are stored without a description and with photos of 720 by 480:
+  a close zoom is soft.
 - English only.
 - Not tried on Safari, on Firefox or on real phones.

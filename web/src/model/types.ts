@@ -45,7 +45,39 @@ export interface Home {
 	bathrooms?: number;
 	floor?: number;
 	energyClass?: string;
+	/** The kind of home in the listing's own words: "Semi-D", "End of Terrace". */
+	kind?: string;
+	yearBuilt?: number;
+	floorsTotal?: number;
+	position?: { lat: number; lng: number };
+	provider?: string;
+	listingId?: string;
+	/** When this instance first read the listing, and when it last did. */
+	firstSeen?: string;
+	lastSeen?: string;
+	/** Every price it has had, oldest first, without repetitions. */
+	prices?: { amount: number; since: string }[];
 	photos: Photo[];
+}
+
+/** How a home did against one rule of the member's profile. */
+export interface Check {
+	rule: string;
+	outcome: "pass" | "reject" | "skip";
+	reason: string;
+}
+
+/** What an agent wrote about a home for this member. */
+export interface Note {
+	id: string;
+	verdict: string;
+	reason: string;
+	pros: string[];
+	cons: string[];
+	redFlags: string[];
+	priceAssessment?: string;
+	recommendation?: string;
+	writtenAt: string;
 }
 
 export interface DeckCard {
@@ -53,6 +85,9 @@ export interface DeckCard {
 	viewingRequested?: boolean;
 	/** True when an agent has already judged it: the member's answer leaves that judgment alone. */
 	judged?: boolean;
+	checks?: Check[];
+	/** Newest first. */
+	notes?: Note[];
 }
 
 /** A home I like, with the others who like it too. */

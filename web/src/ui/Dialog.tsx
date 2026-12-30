@@ -7,17 +7,25 @@ const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex="0"]';
 export function Dialog({
 	label,
 	className,
+	covered = false,
 	onClose,
+	onKeyDown,
 	children,
 }: {
 	label: string;
 	className: string;
+	/** True while another dialog is on top: that one gets the keys. */
+	covered?: boolean;
 	onClose: () => void;
+	/** Keys of its own, besides Escape and Tab. */
+	onKeyDown?: (event: KeyboardEvent) => void;
 	children: ComponentChildren;
 }) {
 	const box = useRef<HTMLDivElement>(null);
 	const close = useRef(onClose);
 	close.current = onClose;
+	const asleep = useRef(covered);
+	asleep.current = covered;
 
 	useLayoutEffect(() => {
 		const before = document.activeElement as HTMLElement | null;
@@ -31,6 +39,7 @@ export function Dialog({
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
+			if (asleep.current) return;
 			if (event.key === "Escape") {
 				event.preventDefault();
 				close.current();
@@ -61,6 +70,8 @@ export function Dialog({
 			aria-modal="true"
 			aria-label={label}
 			tabIndex={-1}
+			inert={covered}
+			onKeyDown={onKeyDown}
 		>
 			{children}
 		</div>

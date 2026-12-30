@@ -1,4 +1,5 @@
 import type {
+	Check,
 	Choice,
 	Deck,
 	DeckCard,
@@ -6,6 +7,7 @@ import type {
 	Home,
 	Layout,
 	Match,
+	Note,
 	OfferSummary,
 	Photo,
 	ProfileDraft,
@@ -21,13 +23,20 @@ interface ApiOfferDetail {
 		images: string[];
 		description: string;
 		postedAt?: string;
+		provider?: string;
+		listingId?: string;
+		fetchedAt?: string;
+		versions?: { fetchedAt: string; price: { amount: number } }[];
 	};
 	dwelling: {
 		address: {
 			freeText: string;
 			locality?: string;
 			region?: string;
+			geo?: { lat: number; lng: number };
 		};
+		yearBuilt?: number;
+		floorsTotal?: number;
 		size?: { value: number; unit: "m2" | "sqft" };
 		rooms?: { bedrooms?: number; bathrooms?: number };
 		layout: Layout;
@@ -35,6 +44,16 @@ interface ApiOfferDetail {
 		attributes: Record<string, unknown>;
 	};
 	decision?: { marketStatus?: string; userStatus: string };
+	verdicts?: {
+		filterId: string;
+		outcome: Check["outcome"];
+		reason: string;
+	}[];
+	analyses?: (Omit<Note, "redFlags" | "writtenAt"> & {
+		redFlags?: string[];
+		author: string;
+		createdAt: string;
+	})[];
 }
 
 interface ApiQueueResult {
@@ -265,7 +284,11 @@ function toDeckCard(detail: ApiOfferDetail): DeckCard {
 					: dwelling.size.value * 0.092903,
 			)
 		: undefined;
-	const energy = dwelling.attributes["ber"];
+	const text = (name: string): string | undefined => {
+		const value = dwelling.attributes[name];
+		return typeof value === "string" ? value : undefined;
+	};
+	const versions = offer.versions ?? [];
 	const home: Home = {
 		id: offer.id,
 		title,
@@ -280,14 +303,51 @@ function toDeckCard(detail: ApiOfferDetail): DeckCard {
 		rooms: dwelling.rooms?.bedrooms,
 		bathrooms: dwelling.rooms?.bathrooms,
 		floor: dwelling.floor,
-		energyClass: typeof energy === "string" ? energy : undefined,
+		energyClass: text("ber"),
+		kind: text("propertyType"),
+		yearBuilt: dwelling.yearBuilt,
+		floorsTotal: dwelling.floorsTotal,
+		position: dwelling.address.geo,
+		provider: offer.provider,
+		listingId: offer.listingId,
+		firstSeen: versions[0]?.fetchedAt,
+		lastSeen: offer.fetchedAt,
+		prices: pricesOf(versions),
 		photos: photosOf(offer.images, title),
 	};
 	return {
 		home,
 		viewingRequested: decision !== undefined && wantsViewing(decision),
 		judged: decision?.marketStatus !== undefined,
+		// A rule is checked again at every scan: the last word counts.
+		checks: [
+			...new Map(
+				detail.verdicts?.map(({ filterId, outcome, reason }) => [
+					filterId,
+					{ rule: filterId, outcome, reason },
+				]),
+			).values(),
+		],
+		notes: (detail.analyses ?? [])
+			.filter(({ author }) => author === "agent")
+			.map(({ createdAt, redFlags = [], ...note }) => ({
+				...note,
+				redFlags,
+				writtenAt: createdAt,
+			}))
+			.sort((a, b) => b.writtenAt.localeCompare(a.writtenAt)),
 	};
+}
+
+function pricesOf(
+	versions: { fetchedAt: string; price: { amount: number } }[],
+): Home["prices"] {
+	return versions
+		.map(({ fetchedAt, price }) => ({
+			amount: price.amount,
+			since: fetchedAt,
+		}))
+		.filter(({ amount }, i, all) => amount !== all[i - 1]?.amount);
 }
 
 function photosOf(images: string[], alt: string): Photo[] {

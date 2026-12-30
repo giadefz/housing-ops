@@ -1,7 +1,7 @@
 .page {
 	flex: 1;
 	min-height: 0;
-	padding: 10px 16px 20px;
+	padding: 10px max(16px, (100% - 960px) / 2) 20px;
 	overflow: hidden auto;
 }
 
@@ -112,7 +112,10 @@
 
 .grid {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(
+		auto-fill,
+		minmax(min(230px, 50% - 5px), 1fr)
+	);
 	gap: 10px;
 	list-style: none;
 }

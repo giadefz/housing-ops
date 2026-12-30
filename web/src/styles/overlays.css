@@ -35,59 +35,29 @@
 	}
 }
 
-.scrim {
+.sheet {
 	position: absolute;
 	inset: 0;
 	z-index: 20;
-	background: rgba(15, 23, 42, 0.46);
-}
-
-.sheet {
-	position: absolute;
-	top: calc(var(--safe-top) + 52px);
-	right: 0;
-	bottom: 0;
-	left: 0;
 	display: flex;
 	flex-direction: column;
-	padding-top: 20px;
-	border-radius: 26px 26px 0 0;
 	background: #fff;
 	outline: none;
-	animation: rise 0.26s ease-out;
+	animation: rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 @keyframes rise {
 	from {
-		transform: translateY(60%);
 		opacity: 0;
+		transform: translateY(12%);
 	}
 }
 
-.sheet-bar {
-	position: absolute;
-	top: 0;
-	right: 0;
-	left: 0;
-	z-index: 1;
-	display: flex;
-	justify-content: flex-end;
-	padding: 24px 22px;
-	pointer-events: none;
-}
-
-.grip {
-	position: absolute;
-	top: 7px;
-	left: 50%;
-	width: 44px;
-	height: 5px;
-	border-radius: 3px;
-	background: #c5cdd9;
-	transform: translateX(-50%);
-}
-
 .close {
+	position: absolute;
+	top: calc(var(--safe-top) + 12px);
+	right: 12px;
+	z-index: 2;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -96,13 +66,12 @@
 	border-radius: 50%;
 	background: #fff;
 	box-shadow: 0 3px 12px rgba(30, 41, 59, 0.25);
-	pointer-events: auto;
 }
 
 .sheet-body {
 	flex: 1;
 	min-height: 0;
-	padding: 0 16px calc(var(--safe-bottom) + 24px);
+	padding: 16px 16px calc(var(--safe-bottom) + 24px);
 	overflow: hidden auto;
 	overscroll-behavior: contain;
 	overflow-wrap: anywhere;
@@ -112,28 +81,186 @@
 	outline-offset: -3px;
 }
 
-.cover {
-	aspect-ratio: 4 / 3;
-	max-height: 40dvh;
-	width: 100%;
-	margin-bottom: 14px;
-	overflow: hidden;
-	border-radius: 18px;
-	background: #efe3da;
-}
-
 .gallery {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 8px;
-	margin-top: 14px;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	background: #0e1524;
 }
 
-.gallery > div {
-	aspect-ratio: 1;
+.big {
+	position: relative;
+	aspect-ratio: 3 / 2;
+	max-height: 46dvh;
+}
+
+.big .picture,
+.viewer .picture {
+	object-fit: contain;
+	object-position: center;
+}
+
+.big .picture {
+	position: absolute;
+	inset: 0;
+	animation: photo-in 0.24s ease-out;
+}
+
+@keyframes photo-in {
+	from {
+		opacity: 0;
+		transform: scale(0.985);
+	}
+}
+
+.zoom {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	cursor: zoom-in;
+}
+
+.zoom:focus-visible {
+	outline-offset: -4px;
+}
+
+.turn {
+	position: absolute;
+	top: calc(50% - 24px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+	background: rgb(12 18 32 / 0.55);
+	color: #fff;
+}
+
+.turn.left {
+	left: 10px;
+}
+
+.turn.right {
+	right: 10px;
+}
+
+.turn:disabled {
+	visibility: hidden;
+}
+
+.count {
+	position: absolute;
+	bottom: 10px;
+	left: 12px;
+	padding: 2px 10px;
+	border-radius: 99px;
+	background: rgb(12 18 32 / 0.6);
+	color: #fff;
+	font-size: 13px;
+	font-weight: 700;
+	pointer-events: none;
+}
+
+.thumbs {
+	position: relative;
+	display: flex;
+	flex: none;
+	gap: 6px;
+	padding: 8px;
+	overflow: auto hidden;
+	scroll-behavior: smooth;
+	scrollbar-width: thin;
+}
+
+.thumbs button {
+	flex: none;
+	width: 84px;
+	aspect-ratio: 3 / 2;
 	overflow: hidden;
-	border-radius: 14px;
-	background: #efe3da;
+	border: 2px solid transparent;
+	border-radius: 10px;
+	opacity: 0.6;
+}
+
+.thumbs button[aria-current] {
+	border-color: #fff;
+	opacity: 1;
+}
+
+.viewer {
+	position: absolute;
+	inset: 0;
+	z-index: 25;
+	background: #070b14;
+	color: #fff;
+	outline: none;
+	animation: photo-in 0.2s ease-out;
+}
+
+.viewer-stage {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	cursor: zoom-in;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.viewer-stage.close-up {
+	cursor: grab;
+}
+
+.viewer-photo {
+	width: 100%;
+	height: 100%;
+	transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+	will-change: transform;
+}
+
+.viewer-photo.held {
+	transition: none;
+}
+
+.viewer .turn.shut {
+	top: calc(var(--safe-top) + 12px);
+	right: 12px;
+}
+
+.viewer .count {
+	top: calc(var(--safe-top) + 22px);
+	bottom: auto;
+}
+
+.viewer-zoom {
+	position: absolute;
+	bottom: calc(var(--safe-bottom) + 18px);
+	left: 50%;
+	display: flex;
+	align-items: center;
+	border-radius: 99px;
+	background: rgb(12 18 32 / 0.7);
+	font-size: 14px;
+	font-weight: 700;
+	transform: translateX(-50%);
+}
+
+.viewer-zoom button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 52px;
+	height: 48px;
+}
+
+.viewer-zoom button:disabled {
+	opacity: 0.4;
+}
+
+.viewer-zoom span {
+	min-width: 48px;
+	text-align: center;
 }
 
 .hint {
@@ -172,7 +299,7 @@
 
 .facts {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 	gap: 8px;
 	margin: 14px 0;
 }
@@ -211,4 +338,98 @@
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
+}
+
+.sheet h3 {
+	margin: 18px 0 6px;
+	font-size: 16px;
+}
+
+.plain,
+.checks {
+	list-style: none;
+}
+
+.plain li,
+.note {
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+.checks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.checks li {
+	padding: 4px 11px;
+	border-radius: 99px;
+	background: #eef1f6;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.checks li::before {
+	content: "? ";
+}
+
+.checks .pass {
+	background: #e2f5ec;
+	color: #05603e;
+}
+
+.checks .pass::before {
+	content: "✓ ";
+}
+
+.checks .reject {
+	background: #fde8e8;
+	color: #a11d26;
+}
+
+.checks .reject::before {
+	content: "✕ ";
+}
+
+.note + .note {
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px solid var(--line);
+}
+
+.note b {
+	text-transform: capitalize;
+}
+
+/* On a wide screen the photos take the room and everything there is to read stays beside them. */
+@media (min-width: 900px) {
+	.sheet {
+		flex-direction: row;
+	}
+
+	.gallery {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.big {
+		flex: 1;
+		max-height: none;
+		min-height: 0;
+		aspect-ratio: auto;
+	}
+
+	.thumbs {
+		justify-content: safe center;
+	}
+
+	.sheet-body {
+		flex: 0 0 clamp(380px, 34vw, 520px);
+		padding: 24px 24px calc(var(--safe-bottom) + 24px);
+	}
+
+	.sheet-price {
+		padding-right: 56px;
+	}
 }

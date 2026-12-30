@@ -40,6 +40,8 @@ export function App({ source }: { source: HomeSource }) {
 	const [digest, setDigest] = useState<Digest>();
 	const [tab, setTab] = useState<Tab>("explore");
 	const [sheet, setSheet] = useState<DeckCard | null>(null);
+	/** A photo of the open home takes the whole screen. */
+	const [zoomed, setZoomed] = useState(false);
 	const [leaving, setLeaving] = useState<Leaving[]>([]);
 	const [dragging, setDragging] = useState(false);
 	const { matches, news, celebrate } = useMatches(source);
@@ -230,15 +232,20 @@ export function App({ source }: { source: HomeSource }) {
 		[source, refresh],
 	);
 
-	const closeSheet = useCallback(() => setSheet(null), []);
+	const closeSheet = useCallback(() => {
+		setSheet(null);
+		setZoomed(false);
+	}, []);
 
 	// The match screen waits until no finger is on a card.
 	const fresh = dragging ? undefined : news[0];
 	const match = matches.find(({ card }) => card.home.id === sheet?.home.id);
 	// Bottom to top: the phone's "back" closes from the top.
-	const layers = [sheet && closeSheet, fresh && celebrate].filter(
-		(close) => !!close,
-	);
+	const layers = [
+		sheet && closeSheet,
+		sheet && zoomed && (() => setZoomed(false)),
+		fresh && celebrate,
+	].filter((close) => !!close);
 	useBackLayers(layers.length, (keep) =>
 		layers.slice(keep).forEach((close) => close()),
 	);
@@ -333,6 +340,8 @@ export function App({ source }: { source: HomeSource }) {
 				<DetailsSheet
 					card={match?.card ?? sheet}
 					match={match}
+					zoomed={zoomed}
+					onZoom={setZoomed}
 					onClose={closeSheet}
 					onRequestViewing={() => requestViewing(sheet)}
 					onEnd={() => {

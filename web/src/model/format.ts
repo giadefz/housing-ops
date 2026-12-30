@@ -1,4 +1,4 @@
-import type { Home, Layout, Price } from "./types";
+import type { Check, Home, Layout, Price } from "./types";
 
 export function priceLabel(price: Price): string {
 	const amount = new Intl.NumberFormat("en-IE", {
@@ -65,18 +65,6 @@ export function shortName(home: Home): string {
 	return `${name}, ${home.area ?? home.locality}`;
 }
 
-/** The facts line. A missing size or room count is said, never shown as zero. */
-export function specsOf(home: Home): string {
-	return [
-		home.sizeM2 ? `${home.sizeM2} m²` : "size not listed",
-		home.rooms ? counted(home.rooms, "room") : "rooms not listed",
-		home.bathrooms ? counted(home.bathrooms, "bath") : undefined,
-		home.floor === undefined ? undefined : floorLabel(home.floor),
-	]
-		.filter(Boolean)
-		.join(" • ");
-}
-
 /** "Anna", "Anna and Bob", "Anna, Bob and Carl". */
 export function namesOf(people: { name: string }[]): string {
 	return new Intl.ListFormat("en-IE").format(people.map((p) => p.name));
@@ -93,4 +81,85 @@ export function safeUrl(url: string | undefined): string | undefined {
 	} catch {
 		return undefined;
 	}
+}
+
+export function dateLabel(iso: string): string {
+	return new Intl.DateTimeFormat("en-IE", { dateStyle: "medium" }).format(
+		new Date(iso),
+	);
+}
+
+function pricePerM2(home: Home): string | undefined {
+	if (!home.sizeM2) return undefined;
+	const amount = Math.round(home.price.amount / home.sizeM2);
+	return `${priceLabel({ ...home.price, amount, period: "once" })}/m²`;
+}
+
+/** "Down €10,000", or nothing when the price has never moved. */
+export function priceMove({ price, prices = [] }: Home): string | undefined {
+	const before = prices.at(-2);
+	if (!before) return undefined;
+	const by = price.amount - before.amount;
+	if (by === 0) return undefined;
+	const amount = priceLabel({
+		...price,
+		amount: Math.abs(by),
+		period: "once",
+	});
+	return `${by < 0 ? "Down" : "Up"} ${amount}`;
+}
+
+const kindOf = (home: Home): string => home.kind ?? LAYOUT_NAMES[home.layout];
+
+/** The short facts over the photo: only what is known. */
+export function chipsOf(home: Home): string[] {
+	return [
+		kindOf(home),
+		home.rooms ? counted(home.rooms, "bed") : undefined,
+		home.bathrooms ? counted(home.bathrooms, "bath") : undefined,
+		home.sizeM2 ? `${home.sizeM2} m²` : undefined,
+		pricePerM2(home),
+		home.energyClass && `BER ${home.energyClass}`,
+		home.floor === undefined ? undefined : floorLabel(home.floor),
+		home.yearBuilt && `Built ${home.yearBuilt}`,
+		priceMove(home),
+	].filter((chip): chip is string => Boolean(chip));
+}
+
+/** Everything known about a home, name and value. What a buyer expects to find is said when missing. */
+export function factsOf(home: Home): [name: string, value: string][] {
+	const facts: [string, string | number | undefined][] = [
+		["Type", kindOf(home)],
+		["Size", home.sizeM2 ? `${home.sizeM2} m²` : "not listed"],
+		["Price per m²", pricePerM2(home)],
+		["Bedrooms", home.rooms ?? "not listed"],
+		["Bathrooms", home.bathrooms ?? "not listed"],
+		["Energy rating (BER)", home.energyClass ?? "not listed"],
+		[
+			"Floor",
+			home.floor === undefined ? undefined : floorLabel(home.floor),
+		],
+		["Floors in the building", home.floorsTotal],
+		["Built", home.yearBuilt],
+		["Listed", home.postedAt && dateLabel(home.postedAt)],
+		["First seen", home.firstSeen && dateLabel(home.firstSeen)],
+		["Last checked", home.lastSeen && dateLabel(home.lastSeen)],
+		["Listing", home.listingId && `${home.provider} ${home.listingId}`],
+	];
+	return facts.flatMap(([name, value]) =>
+		value === undefined || value === "" ? [] : [[name, String(value)]],
+	);
+}
+
+/** "Budget", or "Size: size unknown" when the rule had something to say. */
+export function checkLabel({ rule, reason }: Check): string {
+	const name = rule.charAt(0).toUpperCase() + rule.slice(1);
+	return reason ? `${name}: ${reason}` : name;
+}
+
+/** Where the home is, on a map everybody can open. */
+export function mapUrl({ position }: Home): string | undefined {
+	if (!position) return undefined;
+	const { lat, lng } = position;
+	return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
 }

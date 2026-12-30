@@ -9,6 +9,8 @@ const SLOP = 8;
 /** Pixels per millisecond that make a flick count on its own. */
 const FLICK = 0.6;
 const FLICK_MIN = 48;
+/** On a wide screen a third of the card would be a long way for a hand. */
+const REACH_MOST = 160;
 
 interface Drag {
 	id: number;
@@ -31,12 +33,15 @@ interface Options {
 	onNear: () => void;
 }
 
+const reachOf = (card: HTMLElement): number =>
+	Math.min(card.offsetWidth / 3, REACH_MOST);
+
 /** Gives back whether letting go here is a vote. */
 function paint({ card, lever }: Drag, dx: number, dy: number): boolean {
 	const width = card.offsetWidth;
 	const down = dy > 0 ? dy * 0.25 : dy;
 	const up = Math.abs(dy) > Math.abs(dx) ? -dy : 0;
-	const reach = width / 3;
+	const reach = reachOf(card);
 	const clamp = (v: number) => String(Math.min(1, Math.max(0, v / reach)));
 	card.style.setProperty("--dx", `${dx}px`);
 	card.style.setProperty("--dy", `${down}px`);
@@ -72,7 +77,7 @@ function verdict(drag: Drag, x: number, y: number, t: number): Choice | null {
 	const span = recent ? Math.max(16, t - recent.t) : 1;
 	const vx = recent ? (x - recent.x) / span : 0;
 	const vy = recent ? (y - recent.y) / span : 0;
-	const reach = drag.card.offsetWidth / 3;
+	const reach = reachOf(drag.card);
 	if (Math.abs(dx) >= Math.abs(dy)) {
 		const flicked =
 			Math.abs(vx) > FLICK &&

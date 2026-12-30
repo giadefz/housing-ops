@@ -84,39 +84,6 @@ button:disabled {
 	isolation: isolate;
 }
 
-/* The framed app is for a big screen, not for a phone held sideways. */
-@media (min-width: 560px) and (min-height: 500px) {
-	body {
-		background-image:
-			radial-gradient(
-				circle at 12% 18%,
-				rgba(255, 90, 95, 0.16),
-				transparent 36%
-			),
-			radial-gradient(
-				circle at 88% 84%,
-				rgba(255, 150, 110, 0.18),
-				transparent 38%
-			),
-			linear-gradient(#f6e3df 1px, transparent 1px),
-			linear-gradient(90deg, #f6e3df 1px, transparent 1px);
-		background-size:
-			auto,
-			auto,
-			56px 56px,
-			56px 56px;
-	}
-
-	.app {
-		width: 430px;
-		height: min(100dvh - 32px, 900px);
-		border-radius: 36px;
-		box-shadow:
-			0 0 0 1px #f0dcd9,
-			0 30px 70px rgba(160, 60, 70, 0.2);
-	}
-}
-
 .shell {
 	display: flex;
 	flex-direction: column;
@@ -206,12 +173,6 @@ header h1 {
 	color: var(--rose);
 	font-size: 13px;
 	font-weight: 700;
-}
-
-.specs {
-	color: var(--muted);
-	font-size: 13px;
-	line-height: 1.45;
 }
 
 @media (prefers-reduced-motion: reduce) {

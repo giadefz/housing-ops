@@ -1,21 +1,28 @@
 import { useState } from "preact/hooks";
 import {
+	checkLabel,
+	dateLabel,
+	factsOf,
+	mapUrl,
 	marketLabel,
 	namesOf,
 	placeLabel,
 	priceLabel,
+	priceMove,
 	safeUrl,
-	specsOf,
 	titleOf,
 } from "../model/format";
-import type { DeckCard, Match } from "../model/types";
+import type { DeckCard, Match, Note } from "../model/types";
 import { Dialog } from "../ui/Dialog";
+import { Gallery } from "../ui/Gallery";
 import { CloseIcon, ExternalIcon } from "../ui/Icons";
-import { Picture } from "../ui/Picture";
+import { PhotoViewer } from "../ui/PhotoViewer";
 
 export function DetailsSheet({
 	card,
 	match,
+	zoomed,
+	onZoom,
 	onClose,
 	onRequestViewing,
 	onEnd,
@@ -23,61 +30,65 @@ export function DetailsSheet({
 	card: DeckCard;
 	/** Present when somebody else likes this home too. */
 	match?: Match;
+	/** True while a photo takes the whole screen. */
+	zoomed: boolean;
+	onZoom: (zoomed: boolean) => void;
 	onClose: () => void;
 	onRequestViewing: () => Promise<void>;
 	/** Takes my like back, which ends the match. */
 	onEnd: () => void;
 }) {
-	const { home, viewingRequested } = card;
+	const { home, viewingRequested, checks = [], notes = [] } = card;
+	const { prices = [] } = home;
 	const [requesting, setRequesting] = useState(false);
 	const [requested, setRequested] = useState(Boolean(viewingRequested));
 	const [error, setError] = useState<string>();
 	const title = titleOf(home);
 	const url = safeUrl(home.url);
-	const facts: [string, string][] = [
-		["Size", home.sizeM2 ? `${home.sizeM2} m²` : "size not listed"],
-		["Rooms", home.rooms ? String(home.rooms) : "not listed"],
-		["Bathrooms", home.bathrooms ? String(home.bathrooms) : "not listed"],
-		["Energy class", home.energyClass ?? "not listed"],
-		...(home.floor === undefined
-			? []
-			: ([["Floor", String(home.floor)]] as [string, string][])),
-	];
+	const map = mapUrl(home);
+	const [at, setAt] = useState(0);
 	const asking = match?.likedBy.filter((p) => p.viewingRequested) ?? [];
 
 	return (
-		<div
-			class="scrim"
-			onClick={(e) => e.target === e.currentTarget && onClose()}
-		>
+		<>
 			<Dialog
 				label={`Details of ${title}`}
 				className="sheet"
+				covered={zoomed}
 				onClose={onClose}
+				onKeyDown={(event) => {
+					const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+					if (by && home.photos[at + by]) setAt(at + by);
+				}}
 			>
-				<div class="sheet-bar">
-					<span class="grip" aria-hidden="true" />
-					<button
-						type="button"
-						class="close"
-						aria-label="Close details"
-						onClick={onClose}
-					>
-						<CloseIcon />
-					</button>
-				</div>
+				<button
+					type="button"
+					class="close"
+					aria-label="Close details"
+					onClick={onClose}
+				>
+					<CloseIcon />
+				</button>
+				<Gallery
+					photos={home.photos}
+					at={at}
+					onAt={setAt}
+					onZoom={() => onZoom(true)}
+				/>
 				<div class="sheet-body" tabIndex={0}>
-					<div class="cover">
-						<Picture photo={home.photos[0]!} />
-					</div>
 					<p class="sheet-price">
 						<strong>{priceLabel(home.price)}</strong>
 						<span>
-							{marketLabel(home)} • {placeLabel(home)}
+							{[
+								marketLabel(home),
+								placeLabel(home),
+								priceMove(home),
+							]
+								.filter(Boolean)
+								.join(" • ")}
 						</span>
 					</p>
 					<h2>{title}</h2>
-					<p class="specs">{specsOf(home)}</p>
 					{match && (
 						<p class="strip">
 							{match.closed
@@ -94,25 +105,65 @@ export function DetailsSheet({
 							drawing.
 						</p>
 					)}
-					{home.photos.length > 1 && (
-						<div class="gallery">
-							{home.photos.slice(1).map((photo, i) => (
-								<div key={i}>
-									<Picture photo={photo} />
-								</div>
-							))}
-						</div>
-					)}
 					<dl class="facts">
-						{facts.map(([name, value]) => (
+						{factsOf(home).map(([name, value]) => (
 							<div key={name}>
 								<dt>{name}</dt>
 								<dd>{value}</dd>
 							</div>
 						))}
 					</dl>
-					<p class="description">{home.description}</p>
+					{prices.length > 1 && (
+						<section>
+							<h3>Price history</h3>
+							<ul class="plain">
+								{prices.map(({ amount, since }) => (
+									<li key={since}>
+										{priceLabel({ ...home.price, amount })}{" "}
+										since {dateLabel(since)}
+									</li>
+								))}
+							</ul>
+						</section>
+					)}
+					{checks.length > 0 && (
+						<section>
+							<h3>Against your profile</h3>
+							<ul class="checks">
+								{checks.map((check) => (
+									<li key={check.rule} class={check.outcome}>
+										{checkLabel(check)}
+									</li>
+								))}
+							</ul>
+						</section>
+					)}
+					{notes.length > 0 && (
+						<section>
+							<h3>Your agent's notes</h3>
+							{notes.map((note) => (
+								<NoteCard key={note.id} note={note} />
+							))}
+						</section>
+					)}
+					<section>
+						<h3>Description</h3>
+						<p class="description">
+							{home.description ||
+								"This listing was saved without its description: open it to read the text."}
+						</p>
+					</section>
 					<div class="sheet-actions">
+						{map && (
+							<a
+								class="secondary"
+								href={map}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								See it on a map <ExternalIcon size={20} />
+							</a>
+						)}
 						{url && (
 							<a
 								class="secondary"
@@ -161,6 +212,41 @@ export function DetailsSheet({
 					{error && <p class="hint">{error}</p>}
 				</div>
 			</Dialog>
-		</div>
+			{zoomed && (
+				<PhotoViewer
+					photos={home.photos}
+					at={at}
+					onAt={setAt}
+					onClose={() => onZoom(false)}
+				/>
+			)}
+		</>
+	);
+}
+
+function NoteCard({ note }: { note: Note }) {
+	const lists: [string, string[]][] = [
+		["For", note.pros],
+		["Against", note.cons],
+		["Watch out", note.redFlags],
+	];
+	return (
+		<article class="note">
+			<p>
+				<b>{note.verdict}</b> • {dateLabel(note.writtenAt)}
+			</p>
+			{[note.reason, note.priceAssessment, note.recommendation]
+				.filter(Boolean)
+				.map((text) => (
+					<p key={text}>{text}</p>
+				))}
+			{lists
+				.filter(([, items]) => items.length > 0)
+				.map(([name, items]) => (
+					<p key={name}>
+						<b>{name}:</b> {items.join("; ")}
+					</p>
+				))}
+		</article>
 	);
 }

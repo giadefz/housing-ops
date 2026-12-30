@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
+	chipsOf,
 	marketLabel,
 	placeLabel,
 	priceLabel,
-	specsOf,
 	titleOf,
 } from "../model/format";
 import type { Choice, DeckCard } from "../model/types";
+import { ChevronIcon } from "./Icons";
 import { Picture } from "./Picture";
 
 export type Action = Choice;
@@ -56,46 +57,51 @@ export function HomeCard({ card, role, action, onDetails, onGone }: Props) {
 		>
 			<div class="photo">
 				<Picture photo={photo} />
-				{count > 1 && (
-					<>
-						<div class="ticks" aria-hidden="true">
-							{home.photos.map((_, i) => (
-								<span key={i} class={i === shown ? "on" : ""} />
-							))}
-						</div>
-						<button
-							type="button"
-							class="half left"
-							aria-label={`Previous photo, showing ${shown + 1} of ${count}`}
-							onClick={() => step(-1)}
-						/>
-						<button
-							type="button"
-							class="half right"
-							aria-label={`Next photo, showing ${shown + 1} of ${count}`}
-							onClick={() => step(1)}
-						/>
-					</>
-				)}
-				{photo.placeholder && (
-					<span class="no-photo">No photos yet</span>
-				)}
-				<div class="caption">
-					<span class="price">{priceLabel(home.price)}</span>
-					<span class="where">
-						{marketLabel(home)} • {placeLabel(home)}
-					</span>
-				</div>
 			</div>
+			<button
+				type="button"
+				class="open"
+				aria-label={`Details of ${title}`}
+				onClick={onDetails}
+			/>
+			{count > 1 && (
+				<>
+					<div class="ticks" aria-hidden="true">
+						{home.photos.map((_, i) => (
+							<span key={i} class={i === shown ? "on" : ""} />
+						))}
+					</div>
+					<button
+						type="button"
+						class="half left"
+						aria-label={`Previous photo, showing ${shown + 1} of ${count}`}
+						onClick={() => step(-1)}
+					>
+						{shown > 0 && <ChevronIcon back />}
+					</button>
+					<button
+						type="button"
+						class="half right"
+						aria-label={`Next photo, showing ${shown + 1} of ${count}`}
+						onClick={() => step(1)}
+					>
+						{shown < count - 1 && <ChevronIcon />}
+					</button>
+				</>
+			)}
+			{photo.placeholder && <span class="no-photo">No photos yet</span>}
 			<div class="info">
+				<p class="where">
+					<span class="price">{priceLabel(home.price)}</span>
+					{marketLabel(home)} • {placeLabel(home)}
+				</p>
 				<h2>{title}</h2>
-				<p class="specs">{specsOf(home)}</p>
-				<button
-					type="button"
-					class="open"
-					aria-label={`Details of ${title}`}
-					onClick={onDetails}
-				/>
+				<ul class="chips">
+					{chipsOf(home).map((chip) => (
+						<li key={chip}>{chip}</li>
+					))}
+				</ul>
+				{home.description && <p class="about">{home.description}</p>}
 			</div>
 			<span class="stamp like" aria-hidden="true">
 				LIKE
