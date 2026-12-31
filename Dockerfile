@@ -16,6 +16,10 @@ RUN cd web && npm run build
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends python3 python3-pip \
+	&& python3 -m pip install --no-cache-dir --break-system-packages requests daftlistings \
+	&& rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/package*.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

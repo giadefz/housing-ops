@@ -1,15 +1,17 @@
 # Deploy — compose (app + Keycloak + Postgres)
 
 `compose.yaml` runs one instance as a small service: the Node app (HTTP API +
-BFF auth), Keycloak (OIDC), and Postgres (housing-ops store plus Keycloak's
-own database). The Dockerfile builds the TypeScript app into a slim runtime
-image.
+BFF auth), a scan scheduler, Keycloak (OIDC), and Postgres (housing-ops store
+plus Keycloak's own database). The Dockerfile builds the TypeScript app into a
+slim runtime image with Python and the process-provider dependencies
+(`requests`, `daftlistings`).
 
 ## Quickstart
 
 ```bash
 cp .env.example .env          # change secrets before using beyond localhost
 docker compose up --build -d
+# or: docker-compose up --build -d (standalone Compose)
 ```
 
 Services:
@@ -30,6 +32,18 @@ Services:
   server fetch discovery/token/JWKS over the compose network while validating
   the public issuer `http://localhost:8080/...` and redirecting the browser to
   it.
+- **scanner** — the same image running `scan` immediately on start and then
+  every `HOUSING_OPS_SCAN_INTERVAL_SECONDS` (default `14400`, four hours). A
+  scan fetches providers into the pool and adds newly eligible offers to every
+  member's feed, so feeds update without a manual CLI run. Stop this service
+  (`docker compose stop scanner`) to pause scheduled scans; the admin scan
+  button still works.
+- **local mounts** — the compose app and scanner mount the workspace's
+  `filters.local/`, `providers.local/`, and `config/` (and `providers.local/`
+  at `/app/providers.local` because process-provider commands resolve relative
+  to `/app`). `HOUSING_OPS_BOOTSTRAP` can point the one-shot bootstrap at a
+  different bootstrap JSON (default `./compose/bootstrap.json`); local
+  experiments use a gitignored file such as `./data/bootstrap.local.json`.
 
 The realm import configures client `housing-ops` (confidential, standard flow
 + PKCE S256), redirect URI `http://localhost:3000/auth/callback`, web origin
