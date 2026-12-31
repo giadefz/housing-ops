@@ -397,6 +397,25 @@
 	cursor: pointer;
 }
 
+.sounds span {
+	text-align: start;
+}
+
+.sounds small {
+	display: block;
+	color: var(--muted);
+	font-weight: 400;
+}
+
+.sounds input:disabled {
+	opacity: 0.5;
+}
+
+.install,
+.push-problem {
+	margin-bottom: 14px;
+}
+
 .sounds input {
 	appearance: none;
 	width: 46px;

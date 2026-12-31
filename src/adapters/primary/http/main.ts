@@ -10,6 +10,8 @@ import { resolveRoot } from "../../secondary/workspace.js";
 import { installProcessGuards } from "../shared/process.js";
 import { devHeaderAuthenticator } from "./auth.js";
 import { createKeycloakAuth } from "./keycloak/auth.js";
+import { createPush } from "./push.js";
+import { httpRoutes } from "./routes/index.js";
 import { createHttpServer, type HttpServerOptions } from "./server.js";
 
 const DEFAULT_HOST = "127.0.0.1";
@@ -17,11 +19,18 @@ const DEFAULT_PORT = 3000;
 
 async function main(): Promise<void> {
 	const root = resolveRoot();
-	const app = await createApplication(root, "http");
+	const application = await createApplication(root, "http");
 	const host = process.env["HOUSING_OPS_HTTP_HOST"] ?? DEFAULT_HOST;
 	const port = readPort(process.env["HOUSING_OPS_HTTP_PORT"]);
 	const publicUrl =
 		process.env["HOUSING_OPS_PUBLIC_URL"] ?? `http://${host}:${port}`;
+	const push = createPush({
+		app: application,
+		file: path.join(root, "data", "push.json"),
+		publicUrl,
+		log: (message) => process.stderr.write(`housing-ops: ${message}\n`),
+	});
+	const { app } = push;
 	const serverOptions = authOptions({
 		app,
 		instance: readInstance(root),
@@ -33,8 +42,10 @@ async function main(): Promise<void> {
 	);
 	const server = createHttpServer(app, {
 		...serverOptions,
+		routes: [...httpRoutes, ...push.routes],
 		staticDir: process.env["HOUSING_OPS_WEB_DIR"] ?? defaultWebDir,
 	});
+	push.start();
 	server.listen(port, host, () => {
 		process.stderr.write(
 			`housing-ops http: listening on http://${host}:${port}\n`,

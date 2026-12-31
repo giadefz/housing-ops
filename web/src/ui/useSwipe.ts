@@ -28,15 +28,17 @@ interface Drag {
 
 interface Options {
 	onSwipe: (choice: Choice) => void;
+	/** The card was thrown up: it opens from where the finger left it. */
+	onUp: (card: HTMLElement) => void;
 	onDragging: (dragging: boolean) => void;
-	/** The card has come far enough: letting it go now is a vote. */
+	/** The card has come far enough: letting it go now is a vote, or opens it. */
 	onNear: () => void;
 }
 
 const reachOf = (card: HTMLElement): number =>
 	Math.min(card.offsetWidth / 3, REACH_MOST);
 
-/** Gives back whether letting go here is a vote. */
+/** Gives back whether letting go here is a vote, or opens the card. */
 function paint({ card, lever }: Drag, dx: number, dy: number): boolean {
 	const width = card.offsetWidth;
 	const down = dy > 0 ? dy * 0.25 : dy;
@@ -49,13 +51,11 @@ function paint({ card, lever }: Drag, dx: number, dy: number): boolean {
 	card.style.setProperty("--swing", `${(dx / width) * 16}deg`);
 	card.style.setProperty("--like", up > 0 ? "0" : clamp(dx));
 	card.style.setProperty("--pass", up > 0 ? "0" : clamp(-dx));
-	card.style.setProperty("--favourite", clamp(up));
 	// The card underneath and the buttons follow the same pull.
 	const around = card.closest<HTMLElement>(".explore")!.style;
-	around.setProperty("--pull", clamp(Math.max(Math.abs(dx), up)));
+	around.setProperty("--pull", up > 0 ? "0" : clamp(Math.abs(dx)));
 	around.setProperty("--pull-like", up > 0 ? "0" : clamp(dx));
 	around.setProperty("--pull-pass", up > 0 ? "0" : clamp(-dx));
-	around.setProperty("--pull-favourite", clamp(up));
 	return Math.max(Math.abs(dx), up) >= reach;
 }
 
@@ -69,8 +69,13 @@ function isLow(card: HTMLElement, y: number): boolean {
 	return y > top + height / 2;
 }
 
-/** Which vote the finger asked for when it lifted, if any. */
-function verdict(drag: Drag, x: number, y: number, t: number): Choice | null {
+/** What the finger asked for when it lifted, if anything: a vote, or the card opened. */
+function verdict(
+	drag: Drag,
+	x: number,
+	y: number,
+	t: number,
+): Choice | "up" | null {
 	const dx = x - drag.x;
 	const dy = y - drag.y;
 	const recent = drag.trail.find((p) => t - p.t <= 100);
@@ -88,7 +93,7 @@ function verdict(drag: Drag, x: number, y: number, t: number): Choice | null {
 	}
 	if (dy >= 0) return null;
 	const flicked = vy < -FLICK && -dy > FLICK_MIN;
-	return -dy > reach || flicked ? "favourite" : null;
+	return -dy > reach || flicked ? "up" : null;
 }
 
 /** Drags the top card by changing its style only, so nothing is redrawn while the finger moves. */
@@ -163,7 +168,15 @@ export function useSwipe(
 			finish();
 			// A key may have voted this card away while the finger held it.
 			if (
+				choice === "up" &&
+				ended.card.isConnected &&
+				ended.card.matches(".top")
+			) {
+				latest.current.onUp(ended.card);
+				release(ended.card);
+			} else if (
 				choice &&
+				choice !== "up" &&
 				ended.card.isConnected &&
 				ended.card.matches(".top")
 			) {

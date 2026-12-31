@@ -8,6 +8,8 @@ import type {
 	PriceStats,
 	ScanResult,
 } from "../model/types";
+import { turnPushOff } from "../pwa/push";
+import { Install, Notifications } from "../ui/AppSettings";
 import { PlacePicker } from "./PlacePicker";
 import { useScan } from "../ui/useScan";
 
@@ -198,8 +200,21 @@ export function Profile({
 					</div>
 				</dl>
 			</section>
+			<Install />
+			<Notifications />
 			<Sounds />
-			<form method="post" action="/auth/logout">
+			<form
+				method="post"
+				action="/auth/logout"
+				onSubmit={(event) => {
+					// Whoever signs in next on this device must not get my news.
+					event.preventDefault();
+					const form = event.currentTarget;
+					void turnPushOff()
+						.catch(() => {})
+						.then(() => form.submit());
+				}}
+			>
 				<button type="submit" class="secondary">
 					Sign out
 				</button>

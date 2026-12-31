@@ -31,7 +31,8 @@ interface Props {
 	/** The photo on show of a home. */
 	photoAt: (id: string) => number;
 	onPhoto: (id: string, at: number) => void;
-	onOpen: (card: DeckCard) => void;
+	/** `from` is the card it opens out of. */
+	onOpen: (card: DeckCard, from?: HTMLElement) => void;
 	/** There is room for everything about the home beside its photo. */
 	wide: boolean;
 	onRequestViewing: (card: DeckCard) => Promise<void>;
@@ -77,6 +78,10 @@ export function Explore(props: Props) {
 
 	useSwipe(stack, {
 		onSwipe: (choice: Choice) => props.onVote(choice),
+		onUp: (element) => {
+			// With room to spare the details are already beside the photo.
+			if (top && !props.wide) props.onOpen(top, element);
+		},
 		onDragging: props.onDragging,
 		onNear: () => play("near"),
 	});
@@ -172,7 +177,7 @@ export function Explore(props: Props) {
 						action={"action" in layer ? layer.action : undefined}
 						at={props.photoAt(layer.card.home.id)}
 						onAt={(at) => props.onPhoto(layer.card.home.id, at)}
-						onOpen={() => props.onOpen(layer.card)}
+						onOpen={(from) => props.onOpen(layer.card, from)}
 						onGone={() =>
 							"gone" in layer && props.onGone(layer.gone)
 						}

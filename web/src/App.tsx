@@ -45,6 +45,8 @@ export function App({ source }: { source: HomeSource }) {
 	const [liked, setLiked] = useState<DeckCard[]>();
 	const [tab, setTab] = useState<Tab>("explore");
 	const [sheet, setSheet] = useState<DeckCard | null>(null);
+	/** Where the card was when it opened: the sheet grows out of it. */
+	const [grown, setGrown] = useState<DOMRect>();
 	/** The last photo turned to, and of which home: every other home shows its first one. */
 	const [photo, setPhoto] = useState({ id: "", at: 0 });
 	/** That photo takes the whole screen. */
@@ -280,6 +282,7 @@ export function App({ source }: { source: HomeSource }) {
 
 	const closeSheet = useCallback(() => {
 		setSheet(null);
+		setGrown(undefined);
 		setZoomed(false);
 	}, []);
 
@@ -384,9 +387,11 @@ export function App({ source }: { source: HomeSource }) {
 							onUndo={(at) => guarded(at, () => void undo())}
 							photoAt={photoAt}
 							onPhoto={showPhoto}
-							onOpen={(card) =>
-								wide ? setZoomed(true) : setSheet(card)
-							}
+							onOpen={(card, from) => {
+								if (wide) return setZoomed(true);
+								setGrown(from?.getBoundingClientRect());
+								setSheet(card);
+							}}
 							wide={wide}
 							onRequestViewing={requestViewing}
 							onGone={gone}
@@ -426,6 +431,7 @@ export function App({ source }: { source: HomeSource }) {
 					<DetailsSheet
 						card={match?.card ?? sheet}
 						match={match}
+						from={grown}
 						at={photoAt(sheet.home.id)}
 						onAt={(at) => showPhoto(sheet.home.id, at)}
 						covered={zoomed}

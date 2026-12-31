@@ -23,7 +23,7 @@ interface Props {
 	/** The photo on show. */
 	at: number;
 	onAt: (at: number) => void;
-	onOpen: () => void;
+	onOpen: (from: HTMLElement) => void;
 	onGone?: () => void;
 }
 
@@ -101,7 +101,7 @@ export function HomeCard({
 				type="button"
 				class="open"
 				aria-label={`Details of ${title}`}
-				onClick={onOpen}
+				onClick={() => onOpen(element.current!)}
 			/>
 			{photo.placeholder && <span class="no-photo">No photos yet</span>}
 			<div class="info">

@@ -7,6 +7,7 @@ const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex="0"]';
 export function Dialog({
 	label,
 	className,
+	from,
 	covered = false,
 	onClose,
 	onKeyDown,
@@ -14,6 +15,8 @@ export function Dialog({
 }: {
 	label: string;
 	className: string;
+	/** What it grows out of, for the animation. */
+	from?: DOMRect;
 	/** True while another dialog is on top: that one gets the keys. */
 	covered?: boolean;
 	onClose: () => void;
@@ -29,7 +32,22 @@ export function Dialog({
 
 	useLayoutEffect(() => {
 		const before = document.activeElement as HTMLElement | null;
-		box.current?.focus();
+		const own = box.current;
+		if (from && own) {
+			const all = own.getBoundingClientRect();
+			const gaps = {
+				top: from.top - all.top,
+				right: all.right - from.right,
+				bottom: all.bottom - from.bottom,
+				left: from.left - all.left,
+			};
+			for (const [side, gap] of Object.entries(gaps))
+				own.style.setProperty(
+					`--from-${side}`,
+					`${Math.max(0, gap)}px`,
+				);
+		}
+		own?.focus();
 		return () => {
 			requestAnimationFrame(() => {
 				if (before?.isConnected) before.focus();

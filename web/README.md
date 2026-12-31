@@ -56,7 +56,8 @@ There is no chat: housing-ops has no messages.
 ## On screen
 
 - On a phone the photo of the home to vote takes all the height that its words and
-  the votes leave free: a tap on it opens the home, its two sides turn the photos.
+  the votes leave free: a tap or a swipe up opens the home out of its card, its two
+  sides turn the photos. Right is a like, left a pass; favourite has its button.
   On a computer everything about the home is beside its photo, and a click on the
   photo zooms it (`wide.css`).
 - An open home shows every fact the API has: price moves, the checks against the
@@ -73,6 +74,15 @@ There is no chat: housing-ops has no messages.
   (`src/ui/useTrip.ts`). The address goes to nominatim.openstreetmap.org, and the
   two ends of the way to routing.openstreetmap.de; if that one does not answer,
   only the distance is shown.
+- The app can be installed (`public/manifest.webmanifest`), from the profile or
+  the browser's menu. `public/sw.js` keeps no copy of the app: it is there for
+  the notifications.
+- Notifications have a switch in the profile, one for each device. The backend
+  looks for new homes and matches every minute and sends them through the
+  browser's push service, even with the app closed
+  (`src/adapters/primary/http/push.ts`). Keys and devices are in
+  `data/push.json` of the workspace. Both need HTTPS, or localhost; an iPhone
+  also needs the app on the home screen first.
 - Votes and matches move, sound and buzz (`src/fx/`). The sounds are made in the
   browser, with no files, and have a switch in the profile. Nothing moves for who
   asks for reduced motion.
