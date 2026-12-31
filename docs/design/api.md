@@ -78,9 +78,12 @@ authenticated `memberId`; admin routes require `role: "admin"`. When
   login (redirects to the issuer); `GET /auth/callback` exchanges the code,
   verifies the ID token, binds the identity, sets an `HttpOnly; SameSite=Lax`
   session cookie, and redirects to `returnTo` (same-origin path, default `/`);
-  `POST /auth/logout` clears the session. Sessions live in process memory
-  (`HOUSING_OPS_PUBLIC_URL` sets the redirect base; `HOUSING_OPS_CLIENT_SECRET`
-  is the confidential-client secret).
+  `POST /auth/logout` clears the local session cookie and redirects to the
+  issuer's `end_session_endpoint` with the session's `id_token_hint` and
+  `post_logout_redirect_uri` set to the public app URL, ending the Keycloak SSO
+  session too; if discovery fails it falls back to `/`. Sessions live in process
+  memory (`HOUSING_OPS_PUBLIC_URL` sets the redirect base;
+  `HOUSING_OPS_CLIENT_SECRET` is the confidential-client secret).
 - **Invites** — a first login by a verified email consumes a pending invite
   (`email → role`), creates the member, and binds the Keycloak `sub` to it.
   Later logins resolve by `sub`; role comes from the bound member row. A new

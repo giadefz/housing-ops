@@ -64,9 +64,12 @@ it in both places for anything real.
    by subject. A new member gets a small "Set up your search" form and then
    sees the offers waiting in their feed.
 3. The callback sets an `HttpOnly; SameSite=Lax` session cookie and redirects
-   to `returnTo` (same-origin path, default `/`). `POST /auth/logout` clears
-   it. Sessions are kept in app memory — restarting the app logs everyone out,
-   and the service is meant to run as one replica for now.
+   to `returnTo` (same-origin path, default `/`). `POST /auth/logout` clears the
+   cookie and redirects to Keycloak's `end_session_endpoint` (with
+   `id_token_hint` and `post_logout_redirect_uri`), so signing out also ends
+   the Keycloak SSO session and does not immediately log the user back in.
+   Sessions are kept in app memory — restarting the app logs everyone out, and
+   the service is meant to run as one replica for now.
 
 For a quick local user: in the Keycloak admin console create a user in realm
 `housing-ops` with the invited email, set a password, and mark **Email
@@ -114,8 +117,11 @@ docker compose run --rm app node dist/adapters/primary/cli/main.js member invite
 
 - **Changing origins:** `compose/bootstrap.json` (`instance.auth.issuer`,
   `auth.audience`), `compose/keycloak/realm.json` (`redirectUris`,
-  `webOrigins`, client secret), `compose.yaml` (`KC_HOSTNAME`,
-  `HOUSING_OPS_PUBLIC_URL`), and the Google redirect URI must agree. Use
+  `webOrigins`, `attributes["post.logout.redirect.uris"]`, client secret),
+  `compose.yaml` (`KC_HOSTNAME`, `HOUSING_OPS_PUBLIC_URL`), and the Google/KP
+  redirect URIs must agree. The post-logout redirect must cover the deployed
+  app origin (the logout flow sends `post_logout_redirect_uri` as
+  `HOUSING_OPS_PUBLIC_URL` + `/`); otherwise Keycloak rejects the redirect. Use
   HTTPS in real deployments — the app sets `Secure` cookies when
   `HOUSING_OPS_PUBLIC_URL` starts with `https://`.
 - **Secrets:** `.env` (gitignored) supplies Postgres, Keycloak admin, and the

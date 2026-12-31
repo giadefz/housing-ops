@@ -198,7 +198,7 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 				);
 				return true;
 			}
-			const sessionId = sessions.createSession(claims.subject);
+			const sessionId = sessions.createSession(claims.subject, idToken);
 			redirect(
 				response,
 				pending.returnTo,
@@ -229,10 +229,38 @@ export function createKeycloakAuth(options: KeycloakAuthOptions): KeycloakAuth {
 			return true;
 		}
 		const sessionId = readCookie(request.headers.cookie, SESSION_COOKIE);
+		const session =
+			sessionId === null ? null : sessions.findSession(sessionId);
 		if (sessionId !== null) sessions.deleteSession(sessionId);
+		let target = "/";
+		try {
+			const discovered = await oidc.discovery();
+			if (discovered.end_session_endpoint !== undefined) {
+				const endSession = new URL(discovered.end_session_endpoint);
+				endSession.searchParams.set("client_id", options.clientId);
+				if (session?.idToken !== undefined)
+					endSession.searchParams.set(
+						"id_token_hint",
+						session.idToken,
+					);
+				endSession.searchParams.set(
+					"post_logout_redirect_uri",
+					`${options.publicUrl.replace(/\/+$/, "")}/`,
+				);
+				target = endSession.toString();
+			}
+		} catch (error) {
+			// Local logout still succeeds even if the provider is unreachable.
+			logError(
+				log,
+				"keycloak",
+				{ requestId: meta.requestId, path: meta.path },
+				error,
+			);
+		}
 		redirect(
 			response,
-			"/",
+			target,
 			clearSessionCookie(SESSION_COOKIE, secureCookies),
 		);
 		return true;

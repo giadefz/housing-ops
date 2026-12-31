@@ -296,6 +296,16 @@ describe("keycloak auth", () => {
 		});
 		expect(logout.status).toBe(302);
 		expect(logout.headers.get("set-cookie")).toContain("Max-Age=0");
+		const logoutLocation = new URL(
+			logout.headers.get("location") ?? "http://invalid",
+		);
+		expect(logoutLocation.origin).toBe(idp.url);
+		expect(logoutLocation.pathname).toBe("/logout");
+		expect(logoutLocation.searchParams.get("client_id")).toBe(CLIENT_ID);
+		expect(logoutLocation.searchParams.get("id_token_hint")).toBeTruthy();
+		expect(
+			logoutLocation.searchParams.get("post_logout_redirect_uri"),
+		).toBe(`${base}/`);
 		const afterLogout = await requestJson(`${base}/me/feed`, {
 			headers: { cookie },
 		});

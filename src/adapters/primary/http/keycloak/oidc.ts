@@ -6,6 +6,8 @@ export interface OidcDiscovery {
 	authorization_endpoint: string;
 	token_endpoint: string;
 	jwks_uri: string;
+	/** Optional: providers that support RP-initiated logout advertise it here. */
+	end_session_endpoint?: string;
 }
 
 /** The identity facts taken from verified token claims. */
@@ -132,7 +134,23 @@ async function fetchDiscovery(
 			requireString(document, "jwks_uri"),
 			internalUrl,
 		),
+		...withEndSession(document),
 	};
+}
+
+function withEndSession(document: Record<string, unknown>): {
+	end_session_endpoint?: string;
+} {
+	const endpoint = optionalString(document, "end_session_endpoint");
+	return endpoint === undefined ? {} : { end_session_endpoint: endpoint };
+}
+
+function optionalString(
+	document: Record<string, unknown>,
+	key: string,
+): string | undefined {
+	const value = document[key];
+	return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
 /** Rewrites the issuer's origin to the internal base while keeping its realm path. */

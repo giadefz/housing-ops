@@ -53,6 +53,7 @@ export async function startFakeIdp(): Promise<FakeIdp> {
 				authorization_endpoint: `${base}/authorize`,
 				token_endpoint: `${base}/token`,
 				jwks_uri: `${base}/jwks`,
+				end_session_endpoint: `${base}/logout`,
 			});
 			return;
 		}

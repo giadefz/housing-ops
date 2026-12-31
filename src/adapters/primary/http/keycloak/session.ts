@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 /** A logged-in browser session, keyed by its cookie value. */
 export interface Session {
 	subject: string;
+	/** The ID token from login, used as `id_token_hint` for RP-initiated logout. */
+	idToken?: string;
 	expiresAt: number;
 }
 
@@ -25,11 +27,12 @@ export class MemoryAuthStore {
 
 	constructor(private readonly sessionTtlMs: number) {}
 
-	createSession(subject: string): string {
+	createSession(subject: string, idToken?: string): string {
 		this.prune(this.sessions, (session) => session.expiresAt);
 		const id = randomToken(SESSION_BYTES);
 		this.sessions.set(id, {
 			subject,
+			...(idToken === undefined ? {} : { idToken }),
 			expiresAt: Date.now() + this.sessionTtlMs,
 		});
 		return id;
