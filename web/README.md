@@ -56,10 +56,10 @@ There is no chat: housing-ops has no messages.
 ## On screen
 
 - On a phone the photo of the home to vote takes all the height that its words and
-  the votes leave free: a tap or a swipe up opens the home out of its card, its two
-  sides turn the photos. Right is a like, left a pass; favourite has its button.
-  On a computer everything about the home is beside its photo, and a click on the
-  photo zooms it (`wide.css`).
+  the votes leave free: a tap on either half of it turns the photos; a tap on the
+  words or a swipe up opens the home out of its card. Right is a like, left a pass; favourite has its button.
+  On a computer everything about the home is beside its photo, a click on a side of
+  the photo turns it and one in the middle zooms it (`wide.css`).
 - An open home shows every fact the API has: price moves, the checks against the
   profile and the agent's notes too (`src/ui/HomeDetails.tsx`). A photo
   goes full screen, with pinch, wheel, double tap or buttons to zoom

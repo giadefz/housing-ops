@@ -66,7 +66,9 @@ function favoritedSummaries(
 			FROM decisions dec JOIN offers o ON o.id = dec.offer_id
 			JOIN dwellings d ON d.id = o.dwelling_id
 			WHERE dec.member_id = ? AND o.id IN ${FAVORITED}
-			ORDER BY o.fetched_at DESC`,
+			ORDER BY COALESCE((SELECT MAX(i.created_at) FROM interactions i
+				WHERE i.offer_id = o.id AND i.member_id = dec.member_id
+					AND i.action = 'favorited'), '') DESC, o.fetched_at DESC, o.id`,
 		)
 		.all(memberId, memberId);
 	return records.map((record) => toSummary(record));

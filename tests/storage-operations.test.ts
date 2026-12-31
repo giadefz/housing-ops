@@ -279,6 +279,55 @@ describe("matches", () => {
 	});
 });
 
+describe("digest", () => {
+	it("lists the liked offers from the latest like to the first", async () => {
+		const { store } = testStore();
+		await seed(store);
+		await store.saveOffer({
+			...offerFixture(),
+			id: "offer-2",
+			listingId: "def",
+			fetchedAt: "2026-10-04T12:00:00.000Z",
+		});
+		const react = (
+			day: string,
+			memberId: string,
+			offerId: string,
+			action: Interaction["action"],
+		) =>
+			interact({
+				store,
+				clock: { now: () => `2026-10-${day}T00:00:00.000Z` },
+				memberId,
+				offerId,
+				input: { action },
+			});
+		const liked = async () =>
+			(await store.loadDigest(MEMBER)).favorited.map(({ id }) => id);
+
+		await react("05", MEMBER, "offer-2", "favorited");
+		await react("06", MEMBER, "offer-1", "favorited");
+		expect(await liked()).toEqual(["offer-1", "offer-2"]);
+
+		await react("07", MEMBER, "offer-2", "viewed");
+		await react("08", MEMBER, "offer-2", "favorited");
+		expect(await liked()).toEqual(["offer-2", "offer-1"]);
+
+		// What somebody else likes does not move my list.
+		await store.saveInvite({
+			email: "bob@example.com",
+			role: "member",
+			createdAt: "2026-10-04T00:00:00.000Z",
+		});
+		const bob = await store.resolveMemberIdentity(
+			{ subject: "bob", email: "bob@example.com", name: "bob" },
+			"2026-10-04T00:00:00.000Z",
+		);
+		await react("09", bob?.id ?? "", "offer-1", "favorited");
+		expect(await liked()).toEqual(["offer-2", "offer-1"]);
+	});
+});
+
 describe("verdicts and analyses", () => {
 	it("records a filter verdict", async () => {
 		const { database, store } = testStore();

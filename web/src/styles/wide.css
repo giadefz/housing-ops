@@ -100,8 +100,9 @@
 		cursor: zoom-in;
 	}
 
+	/* The middle still zooms. */
 	.half {
-		width: 16%;
+		width: 35%;
 		opacity: 0;
 		transition: opacity 0.18s;
 	}
