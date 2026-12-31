@@ -4,6 +4,7 @@ import type {
 	StoredOfferDetail,
 } from "../../../../core/ports/store.port.js";
 import { translateStorePort } from "../shared/errors.js";
+import { FEED_ORDER_SQL_FUNCTION, feedOrderKey } from "../shared/feed-order.js";
 import { listAnalyses, recordAnalysis } from "./analysis.js";
 import { readConfig, writeConfig } from "./config.js";
 import {
@@ -64,6 +65,12 @@ import { listVerdicts, recordVerdict } from "./verdict.js";
 export function openStore(databaseFile: string): Database.Database {
 	const database = new Database(databaseFile);
 	migrate(database);
+	database.function(
+		FEED_ORDER_SQL_FUNCTION,
+		{ deterministic: true },
+		(memberId: unknown, offerId: unknown) =>
+			feedOrderKey(String(memberId), String(offerId)),
+	);
 	return database;
 }
 

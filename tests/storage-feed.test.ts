@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
+import { feedOrderKey } from "../src/adapters/secondary/storage/shared/feed-order.js";
 import {
 	closeStore,
 	createSqliteStore,
@@ -221,5 +222,74 @@ describe("feed counts", () => {
 		expect(await store.countUnjudged(MEMBER)).toBe(1);
 		await store.clearFeed(MEMBER);
 		expect(await store.countFeed(MEMBER)).toBe(0);
+	});
+});
+
+describe("feed order", () => {
+	it("mixes the to-evaluate feed by a stable member/offer hash", async () => {
+		const { store } = testStore();
+		const ids = ["a", "b", "c", "d", "e", "f"];
+		await seed(
+			store,
+			ids.map((id, index) => ({
+				id,
+				enteredAt: `2026-10-0${index + 1}T00:00:00.000Z`,
+			})),
+		);
+		await store.addFeedEntries(ids.map(feedEntry));
+		const expected = [...ids].sort(
+			(left, right) =>
+				feedOrderKey(MEMBER, left).localeCompare(
+					feedOrderKey(MEMBER, right),
+				) || left.localeCompare(right),
+		);
+		const first = await store.listQueue(MEMBER, {
+			view: "to-evaluate",
+			limit: 10,
+		});
+		const second = await store.listQueue(MEMBER, {
+			view: "to-evaluate",
+			limit: 10,
+		});
+		expect(first.map((offer) => offer.id)).toEqual(expected);
+		expect(second.map((offer) => offer.id)).toEqual(expected);
+	});
+
+	it("shows newer feed batches first and stably shuffles within a batch", async () => {
+		const { store } = testStore();
+		const older = ["o1", "o2", "o3"];
+		const newer = ["n1", "n2", "n3"];
+		await seed(
+			store,
+			[...older, ...newer].map((id) => ({
+				id,
+				enteredAt: "2026-10-01T00:00:00.000Z",
+			})),
+		);
+		await store.addFeedEntries([
+			...older.map((offerId) => ({
+				...feedEntry(offerId),
+				addedAt: "2026-10-04T00:00:00.000Z",
+			})),
+			...newer.map((offerId) => ({
+				...feedEntry(offerId),
+				addedAt: "2026-10-05T00:00:00.000Z",
+			})),
+		]);
+		const shuffled = (ids: string[]) =>
+			[...ids].sort(
+				(left, right) =>
+					feedOrderKey(MEMBER, left).localeCompare(
+						feedOrderKey(MEMBER, right),
+					) || left.localeCompare(right),
+			);
+		const expected = [...shuffled(newer), ...shuffled(older)];
+		const queue = await store.listQueue(MEMBER, {
+			view: "to-evaluate",
+			limit: 10,
+		});
+		const offers = await store.listFeedOffers(MEMBER, 10);
+		expect(queue.map((offer) => offer.id)).toEqual(expected);
+		expect(offers.map((entry) => entry.offer.id)).toEqual(expected);
 	});
 });

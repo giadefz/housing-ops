@@ -150,9 +150,12 @@ root (D72). Request bodies are JSON; malformed or schema-invalid bodies return
 | `provider test <id>` | id | `{ fetched, sample: [Listing] }` — capped sample |
 | `publish now [--event event] [--limit n]` | flags | `{ event, published }` — re-delivers an event |
 
-The `queue` views are `to-evaluate` plus every judgment status: `screened`,
-`shortlisted`, `rejected`, `held`, `let`, `sold`, `gone`. `to-evaluate` lists
-feeds; the rest list judged decisions.
+The `queue` views are `to-evaluate` plus every judgment status. `to-evaluate`
+lists feeds and is ordered newest batch first (`feed.added_at DESC`), then by a
+stable per-member hash of member and offer id (`md5(member_id:offer_id)`), then
+offer id. A scan gives all offers it adds the same `added_at`, keeping each
+batch stably shuffled at the front. The judged views use `screened`,
+`shortlisted`, `rejected`, `held`, `let`, `sold`, `gone`.
 
 `OfferSummary` is the queue entry:
 `id, provider, price { amount, currency }, addressShort, bedrooms?, sizeM2?,
@@ -160,4 +163,6 @@ layout, marketStatus?, userStatus, fetchedAt`. Full payloads come only from
 `offer get` — triage sessions stay cheap by default. The `digest` stats are
 `{ favorited: { count, offers }, rejected: { count, reasons }, priceBands:
 { favorited, overall }, topFeatures: { layouts, bedrooms, ber }, seen:
-{ viewed, total } }`.
+{ viewed, total } }`. `favorited` is the member's current decisions with user
+status `favorited`, `viewing_requested`, or `visited` — undoing a like removes
+it from the digest.

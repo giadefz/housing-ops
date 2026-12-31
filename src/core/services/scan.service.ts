@@ -74,8 +74,9 @@ const SCAN_BATCH_SIZE = 100;
 /** Fetches each provider into the pool, then builds the member's feed from what the scan pooled. */
 export function scan(dependencies: ScanDependencies): Promise<ScanResult> {
 	const wiring = toWiring(dependencies);
+	const addedAt = wiring.clock.now();
 	return runPoolPhase(dependencies.providers, wiring).then((phase) =>
-		buildFeed(wiring, phase.pooled).then(() => phase.result),
+		buildFeed(wiring, phase.pooled, addedAt).then(() => phase.result),
 	);
 }
 
@@ -543,15 +544,18 @@ function verdictRecords(offerId: string, verdicts: Verdict[]): ScanVerdict[] {
 async function buildFeed(
 	wiring: ScanWiring,
 	pooled: PooledOffer[],
+	addedAt: string,
 ): Promise<void> {
 	for (const member of wiring.members)
-		await buildMemberFeed({ member, pooled, wiring });
+		await buildMemberFeed({ member, pooled, wiring, addedAt });
 }
 
 interface MemberFeedJob {
 	member: FeedMember;
 	pooled: PooledOffer[];
 	wiring: ScanWiring;
+	/** One timestamp per scan: a new batch shares the same feed age and is stably shuffled. */
+	addedAt: string;
 }
 
 type FeedEvent =
@@ -560,7 +564,7 @@ type FeedEvent =
 
 /** Builds one member's feed from the pooled offers with fixed lookups and one insert. */
 async function buildMemberFeed(job: MemberFeedJob): Promise<void> {
-	const { member, pooled, wiring } = job;
+	const { member, pooled, wiring, addedAt } = job;
 	if (pooled.length === 0) return;
 	const { store } = wiring;
 	const offerIds = pooled.map((entry) => entry.offer.id);
@@ -599,7 +603,7 @@ async function buildMemberFeed(job: MemberFeedJob): Promise<void> {
 			comparables: [],
 		});
 		if (!run.passed) continue;
-		const added = feedEntryFor(entry, member);
+		const added = feedEntryFor(entry, member, addedAt);
 		additions.push(added);
 		events.push({ kind: "passed", offer: entry.offer, feed: added });
 	}
@@ -613,11 +617,15 @@ function mapByOfferId<T extends { offerId: string }>(
 	return new Map(items.map((item) => [item.offerId, item]));
 }
 
-function feedEntryFor(entry: PooledOffer, member: FeedMember): FeedEntry {
+function feedEntryFor(
+	entry: PooledOffer,
+	member: FeedMember,
+	addedAt: string,
+): FeedEntry {
 	return {
 		memberId: member.memberId,
 		offerId: entry.offer.id,
-		addedAt: entry.enteredAt,
+		addedAt,
 		state: member.profile.gate ? "to-evaluate" : "accepted",
 	};
 }

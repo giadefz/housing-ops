@@ -26,7 +26,7 @@ file plus the api surface.
 - **review** — triggers: "what's new", a grown queue, after a scan.
   Steps: `scan` if stale → `feed status`; if the unjudged count is low,
   `feed fill` (next eligible pool offers) → `queue` (the `to-evaluate` view) → walk the
-  list oldest-first, triaging each (light verdicts via
+  list in feed order (newest batch first, stably shuffled), triaging each (light verdicts via
   `verdict set --tier triage`) → deep-analyse the keeps → present the shortlist
   with reasons and prices vs comparables.
   Done when: no offer remains in `to-evaluate` that the user hasn't seen, and

@@ -35,6 +35,7 @@ import { interact } from "../src/core/services/interaction.service.js";
 import { listQueue } from "../src/core/services/queue.service.js";
 import { buildDigest } from "../src/core/services/digest.service.js";
 import { irelandPack } from "../src/countries/ie/pack.js";
+import { feedOrderKey } from "../src/adapters/secondary/storage/shared/feed-order.js";
 
 const testUrl = process.env["TEST_DATABASE_URL"];
 const describePostgres = testUrl === undefined ? describe.skip : describe;
@@ -463,6 +464,70 @@ describePostgres("postgres store", () => {
 		expect(await store.findFeedCursor(DEFAULT_MEMBER_ID)).toBeNull();
 	});
 
+	it("orders the to-evaluate feed by a stable member/offer hash", async () => {
+		const ids = ["a", "b", "c", "d", "e", "f"];
+		for (const id of ids) await seedOffer(store, id);
+		await store.addFeedEntries(
+			ids.map((id) => ({
+				memberId: DEFAULT_MEMBER_ID,
+				offerId: id,
+				addedAt: "2026-10-04T00:00:00.000Z",
+				state: "to-evaluate",
+			})),
+		);
+		const expected = [...ids].sort(
+			(left, right) =>
+				feedOrderKey(DEFAULT_MEMBER_ID, left).localeCompare(
+					feedOrderKey(DEFAULT_MEMBER_ID, right),
+				) || left.localeCompare(right),
+		);
+		const first = await store.listQueue(DEFAULT_MEMBER_ID, {
+			view: "to-evaluate",
+			limit: 10,
+		});
+		const second = await store.listQueue(DEFAULT_MEMBER_ID, {
+			view: "to-evaluate",
+			limit: 10,
+		});
+		expect(first.map((offer) => offer.id)).toEqual(expected);
+		expect(second.map((offer) => offer.id)).toEqual(expected);
+	});
+
+	it("shows newer feed batches first and stably shuffles within a batch", async () => {
+		const older = ["o1", "o2", "o3"];
+		const newer = ["n1", "n2", "n3"];
+		for (const id of [...older, ...newer]) await seedOffer(store, id);
+		await store.addFeedEntries([
+			...older.map((offerId) => ({
+				memberId: DEFAULT_MEMBER_ID,
+				offerId,
+				addedAt: "2026-10-04T00:00:00.000Z",
+				state: "to-evaluate" as const,
+			})),
+			...newer.map((offerId) => ({
+				memberId: DEFAULT_MEMBER_ID,
+				offerId,
+				addedAt: "2026-10-05T00:00:00.000Z",
+				state: "to-evaluate" as const,
+			})),
+		]);
+		const shuffled = (ids: string[]) =>
+			[...ids].sort(
+				(left, right) =>
+					feedOrderKey(DEFAULT_MEMBER_ID, left).localeCompare(
+						feedOrderKey(DEFAULT_MEMBER_ID, right),
+					) || left.localeCompare(right),
+			);
+		const expected = [...shuffled(newer), ...shuffled(older)];
+		const queue = await store.listQueue(DEFAULT_MEMBER_ID, {
+			view: "to-evaluate",
+			limit: 10,
+		});
+		const offers = await store.listFeedOffers(DEFAULT_MEMBER_ID, 10);
+		expect(queue.map((offer) => offer.id)).toEqual(expected);
+		expect(offers.map((entry) => entry.offer.id)).toEqual(expected);
+	});
+
 	it("serves decisions, member offers, and queue views", async () => {
 		await seedOffer(store, "offer-1");
 		await store.saveDwelling(
@@ -569,6 +634,7 @@ describePostgres("postgres store", () => {
 		await store.saveDecision(
 			decisionFixture(DEFAULT_MEMBER_ID, "offer-1", {
 				marketStatus: "shortlisted",
+				userStatus: "favorited",
 			}),
 		);
 		const digest = await store.loadDigest(DEFAULT_MEMBER_ID);

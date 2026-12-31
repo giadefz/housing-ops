@@ -4,10 +4,11 @@ import type {
 	FeatureCount,
 	OfferSummary,
 } from "../../../../core/ports/store.port.js";
+import { LIKED_STATUSES } from "../../../../core/domain/match.js";
 import { toSummary } from "./queue.js";
 
-const FAVORITED =
-	"(SELECT offer_id FROM interactions WHERE member_id = ? AND action = 'favorited')";
+const LIKED = LIKED_STATUSES.map((status) => `'${status}'`).join(", ");
+const FAVORITED = `(SELECT offer_id FROM decisions WHERE member_id = ? AND user_status IN (${LIKED}))`;
 
 /** Gathers every aggregate the profile digest needs, at call time. */
 export function loadDigest(

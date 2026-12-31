@@ -124,7 +124,7 @@ export async function listFeedOffers(
 			o.posted_at AS posted_at, o.fetched_at AS fetched_at
 			FROM feed f JOIN offers o ON o.id = f.offer_id
 			WHERE f.member_id = ?
-			ORDER BY f.added_at DESC, f.offer_id DESC LIMIT ?`,
+			ORDER BY f.added_at DESC, feed_order_key(f.member_id, f.offer_id), f.offer_id LIMIT ?`,
 		)
 		.all(memberId, limit);
 	const stored = rows.map((row) => ({

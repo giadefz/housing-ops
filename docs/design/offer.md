@@ -47,7 +47,11 @@ Three layers, each with one job:
 - **Feed** — a member's disposable filter result over the pool, built with
   their own profile. `to-evaluate` waits for judgment when the gate is on;
   `accepted` flows straight through when it is off. Judged offers stay in the
-  feed.
+  feed. The `to-evaluate` queue shows the newest `added_at` first, then a
+  stable per-member shuffle (`md5(member_id:offer_id)`), then offer id. Each
+  scan stamps all offers it adds with one `added_at`, so a new scan's homes
+  arrive as a shuffled batch at the front while older batches keep their
+  order.
 - **Decision** — a member's durable judgment on one offer, keyed
   `(member, offer)`. It holds an optional **market status**, a **user status**,
   and is created lazily at the first judgment or reaction.

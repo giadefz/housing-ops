@@ -5,10 +5,11 @@ import type {
 	OfferSummary,
 } from "../../../../core/ports/store.port.js";
 import { toSummary } from "../shared/queue-row.js";
+import { LIKED_STATUSES } from "../../../../core/domain/match.js";
 import { one, rows } from "./batch.js";
 
-const FAVORITED =
-	"(SELECT offer_id FROM interactions WHERE member_id = $1 AND action = 'favorited')";
+const LIKED = LIKED_STATUSES.map((status) => `'${status}'`).join(", ");
+const FAVORITED = `(SELECT offer_id FROM decisions WHERE member_id = $1 AND user_status IN (${LIKED}))`;
 
 /** Gathers every aggregate the profile digest needs, at call time. */
 export async function loadDigest(

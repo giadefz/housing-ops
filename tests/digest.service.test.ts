@@ -112,6 +112,11 @@ describe("buildDigest", () => {
 			reason: "too small",
 			createdAt: "2026-10-07T00:00:00.000Z",
 		});
+		await store.saveDecision({
+			memberId: MEMBER,
+			offerId: "a",
+			userStatus: "favorited",
+		});
 		await store.recordInteraction({
 			id: "i3",
 			memberId: MEMBER,
@@ -151,6 +156,44 @@ describe("buildDigest", () => {
 		});
 		expect(digest.stats.seen).toEqual({ viewed: 1, total: 2 });
 		expect(digest.generatedAt).toBe("2026-10-07T00:00:00.000Z");
+	});
+
+	it("drops a favourite when the member takes the like back", async () => {
+		const { store } = testStore();
+		await seed(store);
+		await store.saveDecision({
+			memberId: MEMBER,
+			offerId: "a",
+			userStatus: "favorited",
+		});
+		await store.saveDecision({
+			memberId: MEMBER,
+			offerId: "a",
+			marketStatus: "held",
+			userStatus: "viewed",
+		});
+		const digest = await buildDigest({
+			store,
+			clock,
+			profile: profile(),
+			memberId: MEMBER,
+		});
+		expect(digest.stats.favorited.count).toBe(0);
+		// The history keeps the reaction, the live state decides the list.
+		await store.recordInteraction({
+			id: "i-old",
+			memberId: MEMBER,
+			offerId: "a",
+			action: "favorited",
+			createdAt: "2026-10-07T00:00:00.000Z",
+		});
+		const again = await buildDigest({
+			store,
+			clock,
+			profile: profile(),
+			memberId: MEMBER,
+		});
+		expect(again.stats.favorited.count).toBe(0);
 	});
 
 	it("returns empty bands when nothing is stored", async () => {

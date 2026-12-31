@@ -850,6 +850,30 @@ describe("scan feed", () => {
 		expect(feedStates(database)).toEqual(["to-evaluate"]);
 	});
 
+	it("shares one feed timestamp across the listings found in a scan", async () => {
+		const database = testDatabase();
+		const store = createSqliteStore(database);
+		let tick = 0;
+		const tickingClock: ClockPort = {
+			now: () =>
+				`2026-10-04T00:00:${String(tick++).padStart(2, "0")}.000Z`,
+		};
+		await scan({
+			providers: [providerOf([listing("a"), listing("b"), listing("c")])],
+			events: silentBus,
+			store,
+			pack: irelandPack,
+			clock: tickingClock,
+			poolProfile: profile(),
+			members: memberFeeds(profile()),
+			filters: [budgetStage],
+		});
+		const rows = database
+			.prepare("SELECT DISTINCT added_at FROM feed ORDER BY added_at")
+			.all() as Array<{ added_at: string }>;
+		expect(rows).toEqual([{ added_at: "2026-10-04T00:00:00.000Z" }]);
+	});
+
 	it("does not add a filtered-out listing to the feed", async () => {
 		const database = testDatabase();
 		const store = createSqliteStore(database);
