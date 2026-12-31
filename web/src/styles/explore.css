@@ -28,10 +28,41 @@
 	transform: perspective(1100px) translate(var(--dx), var(--dy))
 		rotateY(var(--swing, 0deg)) rotate(var(--turn));
 	transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1.15);
-	touch-action: none;
+	/* Up and down it scrolls, sideways it votes. */
+	touch-action: pan-y;
 	user-select: none;
 	-webkit-user-select: none;
 	-webkit-touch-callout: none;
+}
+
+.scroll {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+}
+
+/* The first screen of a card: the photo and its words. The details follow below. */
+.face {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+
+.more .thumbs {
+	touch-action: pan-x;
+}
+
+.more .details {
+	overflow: visible;
+}
+
+/* The face has already said these. */
+.more .sheet-price,
+.more .details h2 {
+	display: none;
 }
 
 .card.under {
@@ -514,7 +545,7 @@ nav button:focus-visible {
 
 /* A phone on its side: the photo and the facts share the width, not the height. */
 @media (max-height: 500px) and (orientation: landscape) {
-	.card {
+	.face {
 		flex-direction: row;
 	}
 

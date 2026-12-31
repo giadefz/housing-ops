@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { clear } from "../fx/burst";
 import { cheer, play, readySounds } from "../fx/play";
 import type { Choice, Deck, DeckCard, ScanResult } from "../model/types";
+import { expand } from "../ui/expand";
 import { Thumbs } from "../ui/Gallery";
 import { HomeCard, type Action } from "../ui/HomeCard";
 import { HomeDetails } from "../ui/HomeDetails";
@@ -31,8 +32,8 @@ interface Props {
 	/** The photo on show of a home. */
 	photoAt: (id: string) => number;
 	onPhoto: (id: string, at: number) => void;
-	/** `from` is the card it opens out of. */
-	onOpen: (card: DeckCard, from?: HTMLElement) => void;
+	/** The photo on show takes the whole screen. */
+	onZoom: () => void;
 	/** There is room for everything about the home beside its photo. */
 	wide: boolean;
 	onRequestViewing: (card: DeckCard) => Promise<void>;
@@ -78,10 +79,6 @@ export function Explore(props: Props) {
 
 	useSwipe(stack, {
 		onSwipe: (choice: Choice) => props.onVote(choice),
-		onUp: (element) => {
-			// With room to spare the details are already beside the photo.
-			if (top && !props.wide) props.onOpen(top, element);
-		},
 		onDragging: props.onDragging,
 		onNear: () => play("near"),
 	});
@@ -101,7 +98,8 @@ export function Explore(props: Props) {
 			if (event.repeat) return;
 			if (action) now.onPress(action, event.timeStamp);
 			else if (undo) now.onUndo(event.timeStamp);
-			else if (now.deck.cards[0]) now.onOpen(now.deck.cards[0]);
+			else if (now.wide && now.deck.cards[0]) now.onZoom();
+			else expand(stack.current?.querySelector(".card.top"));
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
@@ -177,7 +175,11 @@ export function Explore(props: Props) {
 						action={"action" in layer ? layer.action : undefined}
 						at={props.photoAt(layer.card.home.id)}
 						onAt={(at) => props.onPhoto(layer.card.home.id, at)}
-						onOpen={(from) => props.onOpen(layer.card, from)}
+						onZoom={props.onZoom}
+						wide={props.wide}
+						onRequestViewing={() =>
+							props.onRequestViewing(layer.card)
+						}
 						onGone={() =>
 							"gone" in layer && props.onGone(layer.gone)
 						}

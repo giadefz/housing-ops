@@ -8,7 +8,6 @@ import { CloseIcon } from "../ui/Icons";
 export function DetailsSheet({
 	card,
 	match,
-	from,
 	at,
 	onAt,
 	covered,
@@ -20,8 +19,6 @@ export function DetailsSheet({
 	card: DeckCard;
 	/** Present when somebody else likes this home too. */
 	match?: Match;
-	/** The card it opens out of, if there is one on screen. */
-	from?: DOMRect;
 	/** The photo on show. */
 	at: number;
 	onAt: (at: number) => void;
@@ -37,8 +34,7 @@ export function DetailsSheet({
 	return (
 		<Dialog
 			label={`Details of ${titleOf(home)}`}
-			className={from ? "sheet grown" : "sheet"}
-			from={from}
+			className="sheet"
 			covered={covered}
 			onClose={onClose}
 			onKeyDown={(event) => {

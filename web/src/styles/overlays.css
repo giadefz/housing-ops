@@ -46,34 +46,6 @@
 	animation: rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
-/* Out of the card: it opens where the card is and goes down to the end of the screen. */
-.sheet.grown {
-	animation: grow 0.36s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-
-.sheet.grown .details {
-	animation: unroll 0.36s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-
-@keyframes grow {
-	from {
-		clip-path: inset(
-			var(--from-top, 0) var(--from-right, 0) var(--from-bottom, 0)
-				var(--from-left, 0) round 26px
-		);
-	}
-	to {
-		clip-path: inset(0 round 0);
-	}
-}
-
-@keyframes unroll {
-	from {
-		opacity: 0;
-		transform: translateY(-32px);
-	}
-}
-
 @keyframes rise {
 	from {
 		opacity: 0;

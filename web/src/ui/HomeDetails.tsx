@@ -21,12 +21,15 @@ import { TripLine } from "./TripLine";
 export function HomeDetails({
 	card,
 	match,
+	map = true,
 	onRequestViewing,
 	onEnd,
 }: {
 	card: DeckCard;
 	/** Present when somebody else likes this home too. */
 	match?: Match;
+	/** False while the map is not worth reading yet. */
+	map?: boolean;
 	onRequestViewing: () => Promise<void>;
 	/** Takes my like back, which ends the match. */
 	onEnd?: () => void;
@@ -78,7 +81,7 @@ export function HomeDetails({
 					</div>
 				))}
 			</dl>
-			{home.position && (
+			{map && home.position && (
 				<MiniMap position={home.position} title={title} />
 			)}
 			{prices.length > 1 && (

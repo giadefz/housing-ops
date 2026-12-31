@@ -57,7 +57,8 @@ There is no chat: housing-ops has no messages.
 
 - On a phone the photo of the home to vote takes all the height that its words and
   the votes leave free: a tap on either half of it turns the photos; a tap on the
-  words or a swipe up opens the home out of its card. Right is a like, left a pass; favourite has its button.
+  words, or a swipe up, scrolls the card itself down to the details of
+  the home. Right is a like, left a pass; favourite has its button.
   On a computer everything about the home is beside its photo, a click on a side of
   the photo turns it and one in the middle zooms it (`wide.css`).
 - The Eircode of a home, when the listing has one, is a button that copies it

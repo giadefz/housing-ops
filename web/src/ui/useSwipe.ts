@@ -23,40 +23,39 @@ interface Drag {
 	/** 1 when it is held by its upper half, -1 by the lower one: it turns around the finger. */
 	lever: 1 | -1;
 	near: boolean;
+	/** What a mouse is scrolling, and where it was. */
+	scrolled?: Element;
+	scrollTop: number;
 	trail: { t: number; x: number; y: number }[];
 }
 
 interface Options {
 	onSwipe: (choice: Choice) => void;
-	/** The card was thrown up: it opens from where the finger left it. */
-	onUp: (card: HTMLElement) => void;
 	onDragging: (dragging: boolean) => void;
-	/** The card has come far enough: letting it go now is a vote, or opens it. */
+	/** The card has come far enough: letting it go now is a vote. */
 	onNear: () => void;
 }
 
 const reachOf = (card: HTMLElement): number =>
 	Math.min(card.offsetWidth / 3, REACH_MOST);
 
-/** Gives back whether letting go here is a vote, or opens the card. */
+/** Gives back whether letting go here is a vote. */
 function paint({ card, lever }: Drag, dx: number, dy: number): boolean {
 	const width = card.offsetWidth;
-	const down = dy > 0 ? dy * 0.25 : dy;
-	const up = Math.abs(dy) > Math.abs(dx) ? -dy : 0;
 	const reach = reachOf(card);
 	const clamp = (v: number) => String(Math.min(1, Math.max(0, v / reach)));
 	card.style.setProperty("--dx", `${dx}px`);
-	card.style.setProperty("--dy", `${down}px`);
+	card.style.setProperty("--dy", `${dy * 0.25}px`);
 	card.style.setProperty("--turn", `${(dx / width) * 12 * lever}deg`);
 	card.style.setProperty("--swing", `${(dx / width) * 16}deg`);
-	card.style.setProperty("--like", up > 0 ? "0" : clamp(dx));
-	card.style.setProperty("--pass", up > 0 ? "0" : clamp(-dx));
+	card.style.setProperty("--like", clamp(dx));
+	card.style.setProperty("--pass", clamp(-dx));
 	// The card underneath and the buttons follow the same pull.
 	const around = card.closest<HTMLElement>(".explore")!.style;
-	around.setProperty("--pull", up > 0 ? "0" : clamp(Math.abs(dx)));
-	around.setProperty("--pull-like", up > 0 ? "0" : clamp(dx));
-	around.setProperty("--pull-pass", up > 0 ? "0" : clamp(-dx));
-	return Math.max(Math.abs(dx), up) >= reach;
+	around.setProperty("--pull", clamp(Math.abs(dx)));
+	around.setProperty("--pull-like", clamp(dx));
+	around.setProperty("--pull-pass", clamp(-dx));
+	return Math.abs(dx) >= reach;
 }
 
 function release(card: HTMLElement): void {
@@ -69,31 +68,21 @@ function isLow(card: HTMLElement, y: number): boolean {
 	return y > top + height / 2;
 }
 
-/** What the finger asked for when it lifted, if anything: a vote, or the card opened. */
-function verdict(
-	drag: Drag,
-	x: number,
-	y: number,
-	t: number,
-): Choice | "up" | null {
+/** The vote the finger asked for when it lifted, if any. */
+function verdict(drag: Drag, x: number, y: number, t: number): Choice | null {
 	const dx = x - drag.x;
 	const dy = y - drag.y;
 	const recent = drag.trail.find((p) => t - p.t <= 100);
 	const span = recent ? Math.max(16, t - recent.t) : 1;
 	const vx = recent ? (x - recent.x) / span : 0;
-	const vy = recent ? (y - recent.y) / span : 0;
 	const reach = reachOf(drag.card);
-	if (Math.abs(dx) >= Math.abs(dy)) {
-		const flicked =
-			Math.abs(vx) > FLICK &&
-			Math.abs(dx) > FLICK_MIN &&
-			Math.sign(vx) === Math.sign(dx);
-		if (Math.abs(dx) <= reach && !flicked) return null;
-		return dx > 0 ? "like" : "pass";
-	}
-	if (dy >= 0) return null;
-	const flicked = vy < -FLICK && -dy > FLICK_MIN;
-	return -dy > reach || flicked ? "up" : null;
+	if (Math.abs(dx) < Math.abs(dy)) return null;
+	const flicked =
+		Math.abs(vx) > FLICK &&
+		Math.abs(dx) > FLICK_MIN &&
+		Math.sign(vx) === Math.sign(dx);
+	if (Math.abs(dx) <= reach && !flicked) return null;
+	return dx > 0 ? "like" : "pass";
 }
 
 /** Drags the top card by changing its style only, so nothing is redrawn while the finger moves. */
@@ -133,10 +122,20 @@ export function useSwipe(
 			if (!drag.moved) {
 				if (Math.hypot(dx, dy) < SLOP) return;
 				drag.moved = true;
-				if (!drag.fromEdge) {
+				// Up and down the card scrolls. A finger does it by itself; a mouse is helped.
+				if (Math.abs(dy) > Math.abs(dx)) {
+					if (event.pointerType !== "mouse") return cancel();
+					drag.scrolled = drag.card.querySelector(".scroll")!;
+					drag.scrollTop = drag.scrolled.scrollTop;
+				}
+				if (!drag.fromEdge && !drag.scrolled) {
 					drag.card.classList.add("dragging");
 					drag.card.setPointerCapture(event.pointerId);
 				}
+			}
+			if (drag.scrolled) {
+				drag.scrolled.scrollTop = drag.scrollTop - dy;
+				return;
 			}
 			drag.trail.push({
 				t: event.timeStamp,
@@ -157,7 +156,10 @@ export function useSwipe(
 			if (ended.moved || ended.cancelled)
 				quietUntil = performance.now() + 300;
 			const choice =
-				ended.moved && !ended.cancelled && !ended.fromEdge
+				ended.moved &&
+				!ended.cancelled &&
+				!ended.fromEdge &&
+				!ended.scrolled
 					? verdict(
 							ended,
 							event.clientX,
@@ -168,15 +170,7 @@ export function useSwipe(
 			finish();
 			// A key may have voted this card away while the finger held it.
 			if (
-				choice === "up" &&
-				ended.card.isConnected &&
-				ended.card.matches(".top")
-			) {
-				latest.current.onUp(ended.card);
-				release(ended.card);
-			} else if (
 				choice &&
-				choice !== "up" &&
 				ended.card.isConnected &&
 				ended.card.matches(".top")
 			) {
@@ -197,10 +191,10 @@ export function useSwipe(
 
 		const down = (event: PointerEvent) => {
 			if (drag || !event.isPrimary || event.button !== 0) return;
-			const card = (event.target as Element).closest<HTMLElement>(
-				".card.top",
-			);
-			if (!card) return;
+			const target = event.target as Element;
+			const card = target.closest<HTMLElement>(".card.top");
+			// The row of photos and the map move by themselves.
+			if (!card || target.closest(".thumbs, .map")) return;
 			drag = {
 				id: event.pointerId,
 				card,
@@ -213,6 +207,7 @@ export function useSwipe(
 					event.clientX > window.innerWidth - EDGE,
 				lever: isLow(card, event.clientY) ? -1 : 1,
 				near: false,
+				scrollTop: 0,
 				trail: [
 					{
 						t: event.timeStamp,
