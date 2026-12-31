@@ -60,6 +60,8 @@ There is no chat: housing-ops has no messages.
   words or a swipe up opens the home out of its card. Right is a like, left a pass; favourite has its button.
   On a computer everything about the home is beside its photo, a click on a side of
   the photo turns it and one in the middle zooms it (`wide.css`).
+- The Eircode of a home, when the listing has one, is a button that copies it
+  (`src/model/eircode.ts`).
 - An open home shows every fact the API has: price moves, the checks against the
   profile and the agent's notes too (`src/ui/HomeDetails.tsx`). A photo
   goes full screen, with pinch, wheel, double tap or buttons to zoom

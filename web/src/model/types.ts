@@ -56,6 +56,8 @@ export interface Home {
 	bathrooms?: number;
 	floor?: number;
 	energyClass?: string;
+	/** As "D08 XY12". More than one when only the description has them. */
+	eircodes?: string[];
 	/** The kind of home in the listing's own words: "Semi-D", "End of Terrace". */
 	kind?: string;
 	yearBuilt?: number;

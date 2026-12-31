@@ -12,6 +12,7 @@ import {
 	titleOf,
 } from "../model/format";
 import type { DeckCard, Match, Note } from "../model/types";
+import { EircodeButton } from "./EircodeButton";
 import { ExternalIcon } from "./Icons";
 import { MiniMap } from "./MiniMap";
 import { TripLine } from "./TripLine";
@@ -50,6 +51,9 @@ export function HomeDetails({
 				</span>
 			</p>
 			<h2>{title}</h2>
+			{home.eircodes?.map((code) => (
+				<EircodeButton key={code} code={code} />
+			))}
 			<TripLine to={home.position} />
 			{match && (
 				<p class="strip">

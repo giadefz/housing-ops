@@ -14,6 +14,7 @@ import type {
 	ProfileDraft,
 	ScanResult,
 } from "../model/types";
+import { eircodesOf } from "../model/eircode";
 import { ProfileMissingError, type HomeSource } from "./HomeSource";
 
 interface ApiOfferDetail {
@@ -329,6 +330,11 @@ function toDeckCard(detail: ApiOfferDetail): DeckCard {
 		bathrooms: dwelling.rooms?.bathrooms,
 		floor: dwelling.floor,
 		energyClass: text("ber"),
+		eircodes: eircodesOf(
+			dwelling.attributes["eircode"],
+			title,
+			offer.description,
+		),
 		kind: text("propertyType"),
 		yearBuilt: dwelling.yearBuilt,
 		floorsTotal: dwelling.floorsTotal,

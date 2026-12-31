@@ -102,6 +102,11 @@ export const ChevronIcon = ({ size, back }: Props & { back?: boolean }) => (
 		<path d={back ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
 	</Icon>
 );
+export const CopyIcon = ({ size }: Props) => (
+	<Icon size={size}>
+		<path d="M9 9h11v11H9zM5 15H4V4h11v1" />
+	</Icon>
+);
 export const PlusIcon = ({ size }: Props) => (
 	<Icon size={size}>
 		<path d="M12 5v14M5 12h14" />
