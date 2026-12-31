@@ -16,6 +16,7 @@ docker compose up --build -d
 
 Services:
 
+- **keycloak-google** — one-shot; turns on Google login when `.env` has its values.
 - **postgres** — `postgres:16`; the init script creates the `keycloak`
   database alongside `housing_ops`. Data lives in the `postgres-data` volume.
 - **keycloak** — `quay.io/keycloak/keycloak:26.0`, realm `housing-ops`
@@ -71,10 +72,28 @@ For a quick local user: in the Keycloak admin console create a user in realm
 `housing-ops` with the invited email, set a password, and mark **Email
 verified** (unverified emails are not accepted for invite binding).
 
-For **Google** login: Keycloak admin → Identity providers → Google, with the
-Google OAuth client's redirect URI
-`http://localhost:8080/realms/housing-ops/broker/google/endpoint`. Google
-returns a verified email, which binds the invite the same way.
+### Sign in with Google
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients)
+   create an OAuth client of type **Web application**, with this redirect URI:
+   `http://localhost:8080/realms/housing-ops/broker/google/endpoint`. While the
+   consent screen is in "Testing", add both Google accounts as test users.
+2. Put its two values in `.env`, as `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`, and run `docker compose up --build -d`. The one-shot
+   service `keycloak-google` adds the Google button to the login page, on a realm
+   already in use too; `docker compose logs keycloak-google` says how it went.
+3. Invite each person with the address of their Google account
+   (`member invite`, below). Google returns a verified email, which binds the
+   invite the same way; anybody else is refused.
+
+Somebody who already signs in with a password under the same address is asked for
+that password once, to link the two: member, votes and profile stay the same.
+If their Keycloak user has another address (`admin@example.com`, say), change it
+to the Google one first, in Keycloak admin → Users, and do not invite them again:
+otherwise Google opens a second, empty member.
+
+Emptying the two values later does not turn Google off: disable it in Keycloak
+admin → Identity providers.
 
 API clients use a bearer token from Keycloak (`Authorization: Bearer <jwt>`)
 with `aud: housing-ops`; direct access grants are disabled in the default
@@ -96,7 +115,7 @@ docker compose run --rm app node dist/adapters/primary/cli/main.js member invite
 - **Changing origins:** `compose/bootstrap.json` (`instance.auth.issuer`,
   `auth.audience`), `compose/keycloak/realm.json` (`redirectUris`,
   `webOrigins`, client secret), `compose.yaml` (`KC_HOSTNAME`,
-  `HOUSING_OPS_PUBLIC_URL`), and the Google/KP redirect URIs must agree. Use
+  `HOUSING_OPS_PUBLIC_URL`), and the Google redirect URI must agree. Use
   HTTPS in real deployments — the app sets `Secure` cookies when
   `HOUSING_OPS_PUBLIC_URL` starts with `https://`.
 - **Secrets:** `.env` (gitignored) supplies Postgres, Keycloak admin, and the
@@ -105,7 +124,7 @@ docker compose run --rm app node dist/adapters/primary/cli/main.js member invite
 - **Data:** `docker compose down` keeps volumes; `docker compose down -v`
   wipes Postgres and the workspace.
 - **Keycloak edits:** the realm JSON is imported only when the realm does not
-  exist yet (or after wiping the Keycloak database). Configure Google/IdP and
-  extra clients in the admin console or export a new realm JSON.
+  exist yet (or after wiping the Keycloak database). Google comes from
+  `.env` (above); configure other identity providers and extra clients in the admin console or export a new realm JSON.
 - **Resetting the instance:** remove `/workspace/instance.yml` from the
   `workspace` volume (or `down -v`) and restart `bootstrap`.

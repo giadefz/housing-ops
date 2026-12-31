@@ -52,6 +52,21 @@ services:
       postgres:
         condition: service_healthy
 
+  # One-shot: turns on "Sign in with Google" when .env has the two Google values.
+  keycloak-google:
+    image: quay.io/keycloak/keycloak:26.0
+    entrypoint: ["bash", "-c", "tr -d '\\r' < /google.sh > /tmp/google.sh && exec bash /tmp/google.sh"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - ./compose/keycloak/google.sh:/google.sh:ro
+    depends_on:
+      keycloak:
+        condition: service_started
+
   bootstrap:
     build: .
     image: housing-ops:local
