@@ -324,6 +324,51 @@ describe("ApiSource", () => {
 		});
 	});
 
+	it("lists every liked home from the digest", async () => {
+		mockFetch((call) => {
+			if (call.url === "/me/digest") {
+				return {
+					body: {
+						ok: true,
+						version: 2,
+						data: {
+							stats: {
+								favorited: {
+									count: 2,
+									offers: [{ id: "o1" }, { id: "o2" }],
+								},
+							},
+						},
+					},
+				};
+			}
+			return {
+				body: {
+					ok: true,
+					version: 2,
+					data: offerDetail(call.url.split("/").at(-1)!),
+				},
+			};
+		});
+		const cards = await new ApiSource().liked();
+		expect(cards.map((card) => card.home.id)).toEqual(["o1", "o2"]);
+	});
+
+	it("starts a scan through the admin API", async () => {
+		const calls = mockFetch(() => ({
+			body: {
+				ok: true,
+				version: 2,
+				data: { fetched: 10, stored: 8, deadLettered: 1 },
+			},
+		}));
+		const result = await new ApiSource().scan();
+		expect(result).toEqual({ fetched: 10, stored: 8, deadLettered: 1 });
+		expect(calls).toEqual([
+			{ url: "/admin/scan", method: "POST", body: "{}" },
+		]);
+	});
+
 	it("creates a profile with the draft fields", async () => {
 		const calls = mockFetch(() => ({
 			body: { ok: true, version: 2, data: { path: null, value: {} } },

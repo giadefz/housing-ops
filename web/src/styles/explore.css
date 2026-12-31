@@ -444,7 +444,7 @@
 nav {
 	display: grid;
 	flex: none;
-	grid-template-columns: repeat(3, 1fr);
+	grid-template-columns: repeat(4, 1fr);
 	padding-bottom: var(--safe-bottom);
 	border-top: 1px solid var(--line);
 	background: var(--cream);

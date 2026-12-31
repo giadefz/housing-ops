@@ -43,7 +43,13 @@ the compose setup serves the built app on `http://localhost:3000`.
   to the front. On a backend without that route the list stays empty.
 - A missing profile shows a small setup form that calls `POST /me/profile`.
 - "Your place" is saved with `PUT /me/profile`, at the path `place`.
-- `/me/digest` powers the profile tab; sign-out posts to `/auth/logout`.
+- The Likes tab calls `liked()` and shows every home with a current liked
+  decision (from `/me/digest`), fetching each card via `/me/offers/:id`.
+- The Profile tab and the empty Explore screen have a **Scan for new homes**
+  button that calls `POST /admin/scan` (admin members only), shows the scan
+  counts, and refreshes the deck.
+- `/me/digest` powers the profile tab and the Likes tab (liked homes with their
+  details); sign-out posts to `/auth/logout`.
 
 There is no chat: housing-ops has no messages.
 
@@ -73,7 +79,8 @@ There is no chat: housing-ops has no messages.
 
 ## Known limits
 
-- The deck shows 20 homes at a time; new offers appear after a scan.
+- The Likes tab reads every current favourite from `/me/digest`.
+- The deck shows 20 homes at a time; new offers appear after a scan (or trigger one from the app if you are an admin).
 - After a reload, a home whose vote was taken back waits behind the new ones.
 - Which matches were already celebrated is remembered per browser.
 - Daft listings are stored without a description and with photos of 720 by 480:

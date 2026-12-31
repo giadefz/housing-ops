@@ -6,8 +6,10 @@ import type {
 	Place,
 	Position,
 	PriceStats,
+	ScanResult,
 } from "../model/types";
 import { PlacePicker } from "./PlacePicker";
+import { useScan } from "../ui/useScan";
 
 function money(amount: number, currency: string): string {
 	return new Intl.NumberFormat("en-IE", {
@@ -31,17 +33,33 @@ export function Profile({
 	digest,
 	near,
 	onPlace,
+	onScan,
 }: {
 	digest: Digest;
 	/** A home of the deck: where the map opens while there is no place. */
 	near?: Position;
 	onPlace: (place: Place | null) => Promise<void>;
+	onScan: () => Promise<ScanResult>;
 }) {
 	const { profile, stats } = digest;
+	const { scanning, scanMessage, runScan } = useScan(onScan);
 	const bedrooms =
 		profile.bedrooms === undefined
 			? "any"
 			: `${profile.bedrooms.min ?? "any"}–${profile.bedrooms.max ?? "any"}`;
+	const location =
+		profile.maxDistanceKm !== undefined && profile.office !== undefined
+			? `within ${profile.maxDistanceKm} km of ${profile.office.label}`
+			: profile.areas.length === 0
+				? "anywhere"
+				: profile.areas.join(", ");
+	const size =
+		profile.minSizeM2 === undefined
+			? null
+			: profile.minSizeCenterM2 !== undefined &&
+				  profile.cityCenterKm !== undefined
+				? `at least ${profile.minSizeM2} m² (${profile.minSizeCenterM2} m² within ${profile.cityCenterKm} km of the office)`
+				: `at least ${profile.minSizeM2} m²`;
 	return (
 		<main class="page profile">
 			<h2 tabIndex={-1}>Profile</h2>
@@ -75,17 +93,32 @@ export function Profile({
 						</dd>
 					</div>
 					<div>
-						<dt>Areas</dt>
-						<dd>
-							{profile.areas.length === 0
-								? "anywhere"
-								: profile.areas.join(", ")}
-						</dd>
+						<dt>Location</dt>
+						<dd>{location}</dd>
 					</div>
+					{profile.excludeAreas === undefined ||
+					profile.excludeAreas.length === 0 ? null : (
+						<div>
+							<dt>Excluded areas</dt>
+							<dd>{profile.excludeAreas.join(", ")}</dd>
+						</div>
+					)}
 					<div>
 						<dt>Bedrooms</dt>
 						<dd>{bedrooms}</dd>
 					</div>
+					{profile.minBathrooms === undefined ? null : (
+						<div>
+							<dt>Bathrooms</dt>
+							<dd>at least {profile.minBathrooms}</dd>
+						</div>
+					)}
+					{size === null ? null : (
+						<div>
+							<dt>Size</dt>
+							<dd>{size}</dd>
+						</div>
+					)}
 				</dl>
 			</section>
 			<PlacePicker
@@ -94,6 +127,26 @@ export function Profile({
 				country={profile.country}
 				onSave={onPlace}
 			/>
+			<section class="profile-section">
+				<h3>New homes</h3>
+				<p class="about">
+					Fetch new listings from your providers and add matching ones
+					to your feed.
+				</p>
+				<button
+					type="button"
+					class="primary scan"
+					disabled={scanning}
+					onClick={() => void runScan()}
+				>
+					{scanning ? "Scanning…" : "Scan for new homes"}
+				</button>
+				{scanMessage && (
+					<p class="about scan-message" role="status">
+						{scanMessage}
+					</p>
+				)}
+			</section>
 			<section class="profile-section">
 				<h3>Favourites</h3>
 				{stats.favorited.offers.length === 0 ? (

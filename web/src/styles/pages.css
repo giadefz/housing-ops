@@ -490,3 +490,11 @@
 .place .hint {
 	margin-top: 8px;
 }
+
+.profile .scan {
+	width: 100%;
+}
+
+.profile .scan-message {
+	margin-top: 8px;
+}

@@ -12,6 +12,7 @@ import type {
 	Photo,
 	Place,
 	ProfileDraft,
+	ScanResult,
 } from "../model/types";
 import { ProfileMissingError, type HomeSource } from "./HomeSource";
 
@@ -141,6 +142,13 @@ export class ApiSource implements HomeSource {
 		return card;
 	}
 
+	async liked(): Promise<DeckCard[]> {
+		const { stats } = await this.digest();
+		return Promise.all(
+			stats.favorited.offers.map((offer) => this.home(offer.id)),
+		);
+	}
+
 	async matches(): Promise<Match[]> {
 		const { matches } = await this.request<ApiMatches>("/me/matches");
 		return Promise.all(
@@ -201,6 +209,15 @@ export class ApiSource implements HomeSource {
 			method: "PUT",
 			body: JSON.stringify({ path: "place", value: place }),
 		});
+	}
+
+	async scan(): Promise<ScanResult> {
+		const result = await this.request<ScanResult>("/admin/scan", {
+			method: "POST",
+			body: JSON.stringify({}),
+		});
+		this.notify();
+		return result;
 	}
 
 	subscribe(listener: () => void): () => void {

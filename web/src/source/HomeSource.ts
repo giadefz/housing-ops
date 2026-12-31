@@ -6,6 +6,7 @@ import type {
 	Match,
 	Place,
 	ProfileDraft,
+	ScanResult,
 } from "../model/types";
 
 /** Thrown when the signed-in member has no profile yet. */
@@ -27,10 +28,14 @@ export interface HomeSource {
 	requestViewing(card: DeckCard): Promise<void>;
 	/** Homes somebody else likes too, newest match first. */
 	matches(): Promise<Match[]>;
+	/** Homes I marked as liked/favourited. */
+	liked(): Promise<DeckCard[]>;
 	digest(): Promise<Digest>;
 	createProfile(input: ProfileDraft): Promise<void>;
 	/** Where every home is measured from; null takes it away. */
 	setPlace(place: Place | null): Promise<void>;
+	/** Fetches new listings from the configured providers. */
+	scan(): Promise<ScanResult>;
 	/** Called when something changes that this app did not do itself. */
 	subscribe(listener: () => void): () => void;
 }

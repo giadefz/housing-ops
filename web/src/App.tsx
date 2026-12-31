@@ -11,6 +11,7 @@ import type {
 } from "./model/types";
 import { DetailsSheet } from "./screens/DetailsSheet";
 import { Explore, type Leaving } from "./screens/Explore";
+import { Likes } from "./screens/Likes";
 import { Matches } from "./screens/Matches";
 import { MatchScreen } from "./screens/MatchScreen";
 import { NavBar, type Tab } from "./screens/NavBar";
@@ -41,6 +42,7 @@ const newKey = () =>
 export function App({ source }: { source: HomeSource }) {
 	const [deck, setDeck] = useState<Deck>();
 	const [digest, setDigest] = useState<Digest>();
+	const [liked, setLiked] = useState<DeckCard[]>();
 	const [tab, setTab] = useState<Tab>("explore");
 	const [sheet, setSheet] = useState<DeckCard | null>(null);
 	/** The last photo turned to, and of which home: every other home shows its first one. */
@@ -114,6 +116,23 @@ export function App({ source }: { source: HomeSource }) {
 			);
 		}
 	}, [source, show]);
+
+	useEffect(() => {
+		if (tab !== "likes" || !digest) return;
+		let current = true;
+		setLiked(undefined);
+		void source.liked().then(
+			(cards) => {
+				if (current) setLiked(cards);
+			},
+			() => {
+				if (current) setLiked([]);
+			},
+		);
+		return () => {
+			current = false;
+		};
+	}, [source, tab, digest]);
 
 	useEffect(() => {
 		void refresh();
@@ -228,6 +247,12 @@ export function App({ source }: { source: HomeSource }) {
 		},
 		[source, refresh],
 	);
+
+	const scan = useCallback(async () => {
+		const result = await source.scan();
+		await refresh();
+		return result;
+	}, [source, refresh]);
 
 	const createProfile = useCallback(
 		async (input: ProfileDraft) => {
@@ -367,6 +392,14 @@ export function App({ source }: { source: HomeSource }) {
 							onGone={gone}
 							onDragging={setDragging}
 							onRefresh={() => void refresh()}
+							onScan={scan}
+						/>
+					)}
+					{tab === "likes" && (
+						<Likes
+							cards={liked}
+							onOpen={setSheet}
+							onExplore={() => setTab("explore")}
 						/>
 					)}
 					{tab === "matches" && (
@@ -384,6 +417,7 @@ export function App({ source }: { source: HomeSource }) {
 									?.home.position
 							}
 							onPlace={setPlace}
+							onScan={scan}
 						/>
 					)}
 					<NavBar tab={tab} matches={matches.length} onTab={setTab} />

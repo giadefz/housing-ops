@@ -133,6 +133,12 @@ export interface ProfileSummary {
 	gate: boolean;
 	recheckHours: number;
 	feed?: { target: number; batch: number };
+	minBathrooms?: number;
+	maxDistanceKm?: number;
+	office?: { label: string; lat: number; lng: number };
+	excludeAreas?: string[];
+	minSizeCenterM2?: number;
+	cityCenterKm?: number;
 }
 
 export interface ProfileDraft {
@@ -186,4 +192,10 @@ export interface Digest {
 	profile: ProfileSummary;
 	stats: DigestStats;
 	generatedAt: string;
+}
+
+export interface ScanResult {
+	fetched: number;
+	stored: number;
+	deadLettered: number;
 }

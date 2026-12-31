@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { clear } from "../fx/burst";
 import { cheer, play, readySounds } from "../fx/play";
-import type { Choice, Deck, DeckCard } from "../model/types";
+import type { Choice, Deck, DeckCard, ScanResult } from "../model/types";
 import { Thumbs } from "../ui/Gallery";
 import { HomeCard, type Action } from "../ui/HomeCard";
 import { HomeDetails } from "../ui/HomeDetails";
 import { CrossIcon, HeartIcon, RewindIcon, StarIcon } from "../ui/Icons";
 import { Logo } from "../ui/Logo";
+import { useScan } from "../ui/useScan";
 import { useSwipe } from "../ui/useSwipe";
 
 export interface Leaving {
@@ -37,6 +38,7 @@ interface Props {
 	onGone: (key: string) => void;
 	onDragging: (dragging: boolean) => void;
 	onRefresh: () => void;
+	onScan: () => Promise<ScanResult>;
 }
 
 const KEYS: Record<string, Action> = {
@@ -47,6 +49,7 @@ const KEYS: Record<string, Action> = {
 
 export function Explore(props: Props) {
 	const { deck, leaving, returned, blocked } = props;
+	const { scanning, scanMessage, runScan } = useScan(props.onScan);
 	/** The button that has just voted, for as long as it pops. */
 	const [popped, setPopped] = useState<Action | null>(null);
 	const lastLeft = leaving.at(-1);
@@ -142,10 +145,23 @@ export function Explore(props: Props) {
 							ref={onward}
 							type="button"
 							class="primary"
+							disabled={scanning}
+							onClick={() => void runScan()}
+						>
+							{scanning ? "Scanning…" : "Scan for new homes"}
+						</button>
+						<button
+							type="button"
+							class="secondary"
 							onClick={props.onRefresh}
 						>
 							Check for more
 						</button>
+						{scanMessage && (
+							<p class="about" role="status">
+								{scanMessage}
+							</p>
+						)}
 					</div>
 				)}
 				{layers.map((layer) => (
