@@ -425,3 +425,68 @@
 .sounds input:checked::before {
 	transform: translateX(18px);
 }
+
+.place .map-frame,
+.place-search,
+.place-found {
+	margin-top: 10px;
+}
+
+.place-search,
+.place-buttons {
+	display: flex;
+	gap: 8px;
+}
+
+.place-search input {
+	flex: 1;
+	min-width: 0;
+	min-height: 48px;
+	padding: 0 14px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: #fff;
+	color: var(--navy);
+	/* Under 16 px an iPhone zooms the page in. */
+	font: inherit;
+	font-size: 16px;
+}
+
+.place-found {
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	list-style: none;
+}
+
+.place-found li + li {
+	border-top: 1px solid var(--line);
+}
+
+.place-found button {
+	width: 100%;
+	min-height: 44px;
+	padding: 10px 14px;
+	background: #fff;
+	color: var(--navy);
+	font-size: 14px;
+	text-align: left;
+}
+
+.place-buttons {
+	margin-top: 10px;
+}
+
+.place-buttons button {
+	flex: 1;
+}
+
+.place-search .secondary {
+	flex: none;
+	width: auto;
+	padding: 0 18px;
+}
+
+.place .hint {
+	margin-top: 8px;
+}

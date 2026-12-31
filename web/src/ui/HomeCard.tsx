@@ -6,9 +6,11 @@ import {
 	priceLabel,
 	titleOf,
 } from "../model/format";
+import { bikeLabel, kmLabel } from "../model/trip";
 import type { Choice, DeckCard } from "../model/types";
 import { ChevronIcon } from "./Icons";
 import { Picture } from "./Picture";
+import { useTrip } from "./useTrip";
 
 export type Action = Choice;
 export type CardRole = "under" | "top" | "leaving";
@@ -39,6 +41,13 @@ export function HomeCard({
 	const photo = home.photos[at] ?? home.photos[0]!;
 	const count = home.photos.length;
 	const title = titleOf(home);
+	// Only the home being looked at asks for its road.
+	const { km, bike } = useTrip(home.position, role === "top");
+	const chips = [
+		...(km === undefined ? [] : [`${kmLabel(km)} away`]),
+		...(bike ? [bikeLabel(bike)] : []),
+		...chipsOf(home),
+	];
 
 	// A leaving card keeps the place the finger left it; any other starts clean.
 	useLayoutEffect(() => {
@@ -102,7 +111,7 @@ export function HomeCard({
 				</p>
 				<h2>{title}</h2>
 				<ul class="chips">
-					{chipsOf(home).map((chip) => (
+					{chips.map((chip) => (
 						<li key={chip}>{chip}</li>
 					))}
 				</ul>

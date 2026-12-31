@@ -10,6 +10,7 @@ import type {
 	Note,
 	OfferSummary,
 	Photo,
+	Place,
 	ProfileDraft,
 } from "../model/types";
 import { ProfileMissingError, type HomeSource } from "./HomeSource";
@@ -193,6 +194,13 @@ export class ApiSource implements HomeSource {
 			}),
 		});
 		this.notify();
+	}
+
+	async setPlace(place: Place | null): Promise<void> {
+		await this.request("/me/profile", {
+			method: "PUT",
+			body: JSON.stringify({ path: "place", value: place }),
+		});
 	}
 
 	subscribe(listener: () => void): () => void {

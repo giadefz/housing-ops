@@ -28,6 +28,17 @@ export interface Photo {
 	readonly drawing: string;
 }
 
+/** A place on the map. */
+export interface Position {
+	lat: number;
+	lng: number;
+}
+
+/** The place of the member that every home is measured from. */
+export interface Place extends Position {
+	name?: string;
+}
+
 /** A listing as the app shows it. Unknown facts are absent, never zero. */
 export interface Home {
 	id: string;
@@ -49,7 +60,7 @@ export interface Home {
 	kind?: string;
 	yearBuilt?: number;
 	floorsTotal?: number;
-	position?: { lat: number; lng: number };
+	position?: Position;
 	provider?: string;
 	listingId?: string;
 	/** When this instance first read the listing, and when it last did. */
@@ -118,6 +129,7 @@ export interface ProfileSummary {
 	minSizeM2?: number;
 	dealBreakers?: string[];
 	notes?: string;
+	place?: Place | null;
 	gate: boolean;
 	recheckHours: number;
 	feed?: { target: number; batch: number };

@@ -154,6 +154,22 @@ describe("http adapter", () => {
 		});
 	});
 
+	it("keeps the member's place and refuses one off the globe", async () => {
+		const base = await startServer();
+		const put = (value: unknown) =>
+			api(base, "PUT", "/me/profile", {
+				...LOCAL,
+				body: { path: "place", value },
+			});
+		const place = { name: "Work", lat: 53.35, lng: -6.26 };
+		expect((await put(place)).status).toBe(200);
+		expect((await put({ lat: 91, lng: 0 })).result.ok).toBe(false);
+		const read = () => api(base, "GET", "/me/profile?path=place", LOCAL);
+		expect((await read()).result).toMatchObject({ data: { value: place } });
+		expect((await put(null)).status).toBe(200);
+		expect((await read()).result).toMatchObject({ data: { value: null } });
+	});
+
 	it("drives the member loop over HTTP", async () => {
 		const base = await startServer();
 		const updated = await api<{ path: string; value: unknown }>(

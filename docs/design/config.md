@@ -119,13 +119,15 @@ as `local`:
   "minSizeM2": 45,
   "dealBreakers": ["no pets"],
   "notes": "quiet street, near a park",
+  "place": { "name": "Work", "lat": 53.3498, "lng": -6.2603 },
   "gate": true,
   "recheckHours": 48,
   "feed": { "target": 50, "batch": 100 }
 }
 ```
 
-`gate` (default `true`) decides whether a feed pass waits in `to-evaluate` or
+`place` is optional: the web app shows how far every home is from it. It filters
+nothing. `gate` (default `true`) decides whether a feed pass waits in `to-evaluate` or
 flows straight through as `accepted`. `feed` is optional and bounds manual
 `feed fill`. Each member's profile narrows the shared pool; it never widens it.
 

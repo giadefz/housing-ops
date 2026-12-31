@@ -349,7 +349,7 @@
 	background: #e8ecef;
 }
 
-/* A point, the home: the tiles and the pin are laid around it. */
+/* A point, the centre: the tiles and the pins are laid around it. */
 .map-tiles {
 	position: absolute;
 	top: 50%;
@@ -363,8 +363,22 @@
 	height: 256px;
 }
 
-/* Its tip is on the home. */
-.map-tiles svg {
+.map-frame.moving {
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+}
+
+.map-frame.moving:active {
+	cursor: grabbing;
+}
+
+.pin {
+	position: absolute;
+}
+
+/* Its tip is on the place. */
+.pin svg {
 	position: absolute;
 	bottom: -2px;
 	left: -20px;
@@ -396,6 +410,17 @@
 
 .map-zoom button:disabled {
 	opacity: 0.35;
+}
+
+.pin.mine svg {
+	color: var(--navy);
+}
+
+.trip {
+	margin-top: 6px;
+	font-size: 15px;
+	font-weight: 700;
+	overflow-wrap: anywhere;
 }
 
 /* Who made the map, behind an "i". */

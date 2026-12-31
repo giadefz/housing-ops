@@ -42,6 +42,7 @@ the compose setup serves the built app on `http://localhost:3000`.
 - `matches()` reads `/me/matches` every 15 seconds and when the app comes back
   to the front. On a backend without that route the list stays empty.
 - A missing profile shows a small setup form that calls `POST /me/profile`.
+- "Your place" is saved with `PUT /me/profile`, at the path `place`.
 - `/me/digest` powers the profile tab; sign-out posts to `/auth/logout`.
 
 There is no chat: housing-ops has no messages.
@@ -60,6 +61,12 @@ There is no chat: housing-ops has no messages.
   (`src/ui/MiniMap.tsx`), which therefore learns where that home is.
   Each piece is asked for once a month at most, then read from the browser
   (`src/ui/savedTiles.ts`).
+- "Your place", in the profile, is one point of yours (work, a station), found by
+  its address or on the map and kept in your housing-ops profile. Every home then
+  says how far it is in a straight line and how long the way takes by bike
+  (`src/ui/useTrip.ts`). The address goes to nominatim.openstreetmap.org, and the
+  two ends of the way to routing.openstreetmap.de; if that one does not answer,
+  only the distance is shown.
 - Votes and matches move, sound and buzz (`src/fx/`). The sounds are made in the
   browser, with no files, and have a switch in the profile. Nothing moves for who
   asks for reduced motion.

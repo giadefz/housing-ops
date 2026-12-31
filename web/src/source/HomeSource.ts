@@ -4,6 +4,7 @@ import type {
 	DeckCard,
 	Digest,
 	Match,
+	Place,
 	ProfileDraft,
 } from "../model/types";
 
@@ -28,6 +29,8 @@ export interface HomeSource {
 	matches(): Promise<Match[]>;
 	digest(): Promise<Digest>;
 	createProfile(input: ProfileDraft): Promise<void>;
+	/** Where every home is measured from; null takes it away. */
+	setPlace(place: Place | null): Promise<void>;
 	/** Called when something changes that this app did not do itself. */
 	subscribe(listener: () => void): () => void;
 }

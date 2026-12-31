@@ -1,6 +1,13 @@
 import { useState } from "preact/hooks";
 import { play, setSounds, soundsOn } from "../fx/play";
-import type { Digest, FeatureCount, PriceStats } from "../model/types";
+import type {
+	Digest,
+	FeatureCount,
+	Place,
+	Position,
+	PriceStats,
+} from "../model/types";
+import { PlacePicker } from "./PlacePicker";
 
 function money(amount: number, currency: string): string {
 	return new Intl.NumberFormat("en-IE", {
@@ -20,7 +27,16 @@ function featureList(counts: FeatureCount[]): string {
 	return counts.map((entry) => `${entry.value} (${entry.count})`).join(", ");
 }
 
-export function Profile({ digest }: { digest: Digest }) {
+export function Profile({
+	digest,
+	near,
+	onPlace,
+}: {
+	digest: Digest;
+	/** A home of the deck: where the map opens while there is no place. */
+	near?: Position;
+	onPlace: (place: Place | null) => Promise<void>;
+}) {
 	const { profile, stats } = digest;
 	const bedrooms =
 		profile.bedrooms === undefined
@@ -72,6 +88,12 @@ export function Profile({ digest }: { digest: Digest }) {
 					</div>
 				</dl>
 			</section>
+			<PlacePicker
+				place={profile.place ?? undefined}
+				near={near}
+				country={profile.country}
+				onSave={onPlace}
+			/>
 			<section class="profile-section">
 				<h3>Favourites</h3>
 				{stats.favorited.offers.length === 0 ? (

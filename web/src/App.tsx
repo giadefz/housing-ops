@@ -6,6 +6,7 @@ import type {
 	Deck,
 	DeckCard,
 	Digest,
+	Place,
 	ProfileDraft,
 } from "./model/types";
 import { DetailsSheet } from "./screens/DetailsSheet";
@@ -23,6 +24,7 @@ import { useBackLayers } from "./ui/useBackLayers";
 import { useKeptFocus } from "./ui/useKeptFocus";
 import { useMatches } from "./ui/useMatches";
 import { useReducedMotion, useWide } from "./ui/useMedia";
+import { PlaceContext } from "./ui/useTrip";
 
 /** A second press this soon is a double tap, not a second vote. */
 const PRESS_GAP = 350;
@@ -236,6 +238,21 @@ export function App({ source }: { source: HomeSource }) {
 		[source, refresh],
 	);
 
+	const setPlace = useCallback(
+		async (place: Place | null) => {
+			await source.setPlace(place);
+			setDigest(
+				(now) => now && { ...now, profile: { ...now.profile, place } },
+			);
+			setNotice(
+				place ? "Your place is saved." : "Your place is removed.",
+			);
+			// Overtakes a reading that began before and still has the old place.
+			void refresh();
+		},
+		[source, refresh],
+	);
+
 	const closeSheet = useCallback(() => {
 		setSheet(null);
 		setZoomed(false);
@@ -324,90 +341,103 @@ export function App({ source }: { source: HomeSource }) {
 	const looked = sheet?.home ?? top;
 
 	return (
-		<div class="app">
-			<div class="shell" inert={modal}>
-				{header}
-				{tab === "explore" && (
-					<Explore
-						deck={deck}
-						leaving={leaving}
-						returned={returned}
-						canUndo={lastVote !== null}
-						blocked={modal}
-						onVote={vote}
-						onPress={(action, at) =>
-							guarded(at, () => void vote(action))
-						}
-						onUndo={(at) => guarded(at, () => void undo())}
-						photoAt={photoAt}
-						onPhoto={showPhoto}
-						onOpen={(card) =>
-							wide ? setZoomed(true) : setSheet(card)
-						}
-						wide={wide}
-						onRequestViewing={requestViewing}
-						onGone={gone}
-						onDragging={setDragging}
-						onRefresh={() => void refresh()}
+		<PlaceContext.Provider value={digest.profile.place ?? undefined}>
+			<div class="app">
+				<div class="shell" inert={modal}>
+					{header}
+					{tab === "explore" && (
+						<Explore
+							deck={deck}
+							leaving={leaving}
+							returned={returned}
+							canUndo={lastVote !== null}
+							blocked={modal}
+							onVote={vote}
+							onPress={(action, at) =>
+								guarded(at, () => void vote(action))
+							}
+							onUndo={(at) => guarded(at, () => void undo())}
+							photoAt={photoAt}
+							onPhoto={showPhoto}
+							onOpen={(card) =>
+								wide ? setZoomed(true) : setSheet(card)
+							}
+							wide={wide}
+							onRequestViewing={requestViewing}
+							onGone={gone}
+							onDragging={setDragging}
+							onRefresh={() => void refresh()}
+						/>
+					)}
+					{tab === "matches" && (
+						<Matches
+							matches={matches}
+							onOpen={(match) => setSheet(match.card)}
+							onExplore={() => setTab("explore")}
+						/>
+					)}
+					{tab === "profile" && (
+						<Profile
+							digest={digest}
+							near={
+								deck.cards.find(({ home }) => home.position)
+									?.home.position
+							}
+							onPlace={setPlace}
+						/>
+					)}
+					<NavBar tab={tab} matches={matches.length} onTab={setTab} />
+				</div>
+				{sheet && (
+					<DetailsSheet
+						card={match?.card ?? sheet}
+						match={match}
+						at={photoAt(sheet.home.id)}
+						onAt={(at) => showPhoto(sheet.home.id, at)}
+						covered={zoomed}
+						onZoom={() => setZoomed(true)}
+						onClose={closeSheet}
+						onRequestViewing={() => requestViewing(sheet)}
+						onEnd={() => {
+							closeSheet();
+							source
+								.vote(sheet, "pass")
+								.catch(() =>
+									warn(
+										"That was not saved. Please try again.",
+									),
+								);
+						}}
 					/>
 				)}
-				{tab === "matches" && (
-					<Matches
-						matches={matches}
-						onOpen={(match) => setSheet(match.card)}
-						onExplore={() => setTab("explore")}
+				{zoomed && looked && (
+					<PhotoViewer
+						photos={looked.photos}
+						at={photoAt(looked.id)}
+						onAt={(at) => showPhoto(looked.id, at)}
+						onClose={() => setZoomed(false)}
 					/>
 				)}
-				{tab === "profile" && <Profile digest={digest} />}
-				<NavBar tab={tab} matches={matches.length} onTab={setTab} />
-			</div>
-			{sheet && (
-				<DetailsSheet
-					card={match?.card ?? sheet}
-					match={match}
-					at={photoAt(sheet.home.id)}
-					onAt={(at) => showPhoto(sheet.home.id, at)}
-					covered={zoomed}
-					onZoom={() => setZoomed(true)}
-					onClose={closeSheet}
-					onRequestViewing={() => requestViewing(sheet)}
-					onEnd={() => {
-						closeSheet();
-						source
-							.vote(sheet, "pass")
-							.catch(() =>
-								warn("That was not saved. Please try again."),
-							);
-					}}
-				/>
-			)}
-			{zoomed && looked && (
-				<PhotoViewer
-					photos={looked.photos}
-					at={photoAt(looked.id)}
-					onAt={(at) => showPhoto(looked.id, at)}
-					onClose={() => setZoomed(false)}
-				/>
-			)}
-			{fresh && (
-				<MatchScreen
-					match={fresh}
-					others={news.length - 1}
-					onOpen={() => {
-						celebrate();
-						setSheet(fresh.card);
-					}}
-					onClose={celebrate}
-				/>
-			)}
-			{toast && (
-				<p class="toast problem" aria-hidden="true">
-					{toast}
+				{fresh && (
+					<MatchScreen
+						match={fresh}
+						others={news.length - 1}
+						onOpen={() => {
+							celebrate();
+							setSheet(fresh.card);
+						}}
+						onClose={celebrate}
+					/>
+				)}
+				{toast && (
+					<p class="toast problem" aria-hidden="true">
+						{toast}
+					</p>
+				)}
+				<p class="sr-only" role="status">
+					{notice}
 				</p>
-			)}
-			<p class="sr-only" role="status">
-				{notice}
-			</p>
-		</div>
+			</div>
+		</PlaceContext.Provider>
 	);
 }

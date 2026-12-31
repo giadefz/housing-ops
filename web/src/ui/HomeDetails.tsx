@@ -14,6 +14,7 @@ import {
 import type { DeckCard, Match, Note } from "../model/types";
 import { ExternalIcon } from "./Icons";
 import { MiniMap } from "./MiniMap";
+import { TripLine } from "./TripLine";
 
 /** Everything there is to read about a home, and what can be done about it. */
 export function HomeDetails({
@@ -49,6 +50,7 @@ export function HomeDetails({
 				</span>
 			</p>
 			<h2>{title}</h2>
+			<TripLine to={home.position} />
 			{match && (
 				<p class="strip">
 					{match.closed

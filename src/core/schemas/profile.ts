@@ -14,6 +14,13 @@ export const DEFAULT_FEED_TARGET = 50;
 /** The default feed batch: how many pool rows one fill reads. */
 export const DEFAULT_FEED_BATCH = 100;
 
+/** The place the member measures every home from: work, a station. */
+const PlaceSchema = z.object({
+	name: z.string().min(1).optional(),
+	lat: z.number().min(-90).max(90),
+	lng: z.number().min(-180).max(180),
+});
+
 /** The user's stated search (profile.yml). */
 export const ProfileSchema = z
 	.object({
@@ -31,6 +38,8 @@ export const ProfileSchema = z
 		minSizeM2: z.number().positive().optional(),
 		dealBreakers: z.array(z.string()).optional(),
 		notes: z.string().optional(),
+		/** Null once the member has taken it away. */
+		place: PlaceSchema.nullish(),
 		gate: z.boolean().default(true),
 		recheckHours: z.number().positive().default(48),
 		feed: z
