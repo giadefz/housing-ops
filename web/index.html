@@ -6,7 +6,16 @@
 			name="viewport"
 			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
 		/>
-		<meta name="theme-color" content="#fbf8f6" />
+		<meta
+			name="theme-color"
+			media="(prefers-color-scheme: light)"
+			content="#fbf8f6"
+		/>
+		<meta
+			name="theme-color"
+			media="(prefers-color-scheme: dark)"
+			content="#000000"
+		/>
 		<meta name="referrer" content="no-referrer" />
 		<link
 			rel="icon"
@@ -16,6 +25,13 @@
 		<link rel="apple-touch-icon" href="./icon-180.png" />
 		<meta name="apple-mobile-web-app-title" content="CasaMatch" />
 		<title>CasaMatch</title>
+		<script>
+			// Before the first paint, or the other theme flashes. The rest is in src/ui/theme.ts.
+			try {
+				const theme = localStorage.getItem("casamatch-theme");
+				if (theme) document.documentElement.dataset.theme = theme;
+			} catch {}
+		</script>
 	</head>
 	<body>
 		<div id="root"></div>

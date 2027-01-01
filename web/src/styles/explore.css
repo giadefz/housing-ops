@@ -168,7 +168,7 @@
 	position: relative;
 	flex: 1;
 	min-height: 0;
-	background: #efe3da;
+	background: light-dark(#efe3da, #1d1f24);
 }
 
 /* Which photo is on show: in the top bar, on the line of the name. */
@@ -183,7 +183,7 @@
 	flex: 1;
 	height: 4px;
 	border-radius: 2px;
-	background: #dfd6d2;
+	background: light-dark(#dfd6d2, #3a3d46);
 }
 
 .ticks span.on {
@@ -245,7 +245,7 @@
 .price {
 	padding: 4px 12px;
 	border-radius: 10px;
-	background: var(--navy);
+	background: var(--badge);
 	color: #fff;
 	font-size: 22px;
 	font-weight: 800;
@@ -282,7 +282,7 @@
 .chips li {
 	padding: 4px 10px;
 	border-radius: 99px;
-	background: #f0e8e4;
+	background: light-dark(#f0e8e4, #26282f);
 	font-size: 14px;
 	font-weight: 700;
 }
@@ -295,6 +295,7 @@
 	padding: 4px 12px;
 	border-radius: 99px;
 	background: rgba(255, 255, 255, 0.94);
+	color: #1e293b;
 	font-size: 13px;
 	font-weight: 700;
 	white-space: nowrap;
@@ -362,9 +363,10 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border: 1.5px solid var(--tint);
+	border: 1.5px solid
+		light-dark(var(--tint), color-mix(in srgb, var(--ink) 45%, #000));
 	border-radius: 50%;
-	background: #fff;
+	background: var(--surface);
 	box-shadow: 0 6px 16px rgba(30, 41, 59, 0.1);
 	transition: transform 0.12s;
 }
@@ -373,7 +375,11 @@
 .disc {
 	width: 60px;
 	height: 60px;
-	background: color-mix(in srgb, var(--ink) calc(var(--on) * 100%), #fff);
+	background: color-mix(
+		in srgb,
+		var(--ink) calc(var(--on) * 100%),
+		var(--surface)
+	);
 	color: color-mix(in srgb, #fff calc(var(--on) * 100%), var(--ink));
 	transform: scale(calc(1 + 0.14 * var(--on)));
 }
@@ -458,7 +464,7 @@
 	gap: 12px;
 	padding: 20px;
 	overflow-y: auto;
-	border: 2px dashed #eccfcb;
+	border: 2px dashed light-dark(#eccfcb, #5c3d42);
 	border-radius: 24px;
 	text-align: center;
 }
@@ -489,7 +495,7 @@ nav button {
 	justify-content: center;
 	gap: 2px;
 	min-height: 56px;
-	color: #64708a;
+	color: light-dark(#64708a, #9aa5ba);
 	font-size: 13px;
 	font-weight: 600;
 }

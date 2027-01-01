@@ -32,7 +32,7 @@
 	padding: 10px;
 	border: 1px solid var(--line);
 	border-radius: 18px;
-	background: #fff;
+	background: var(--surface);
 	box-shadow: 0 4px 14px rgba(30, 41, 59, 0.06);
 	text-align: left;
 }
@@ -94,7 +94,7 @@
 	padding: 12px 8px;
 	border: 1px solid var(--line);
 	border-radius: 20px;
-	background: #fff;
+	background: var(--surface);
 }
 
 .people span {
@@ -128,7 +128,7 @@
 	overflow: hidden;
 	border: 1px solid var(--line);
 	border-radius: 18px;
-	background: #fff;
+	background: var(--surface);
 	box-shadow: 0 4px 14px rgba(30, 41, 59, 0.06);
 	text-align: left;
 }
@@ -156,7 +156,7 @@
 	left: 8px;
 	padding: 2px 9px;
 	border-radius: 99px;
-	background: #fff;
+	background: var(--surface);
 	font-size: 13px;
 	font-weight: 800;
 }
@@ -196,7 +196,7 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	color: #1d4ed8;
+	color: light-dark(#1d4ed8, #8fb8ff);
 	font-weight: 700;
 }
 
@@ -229,7 +229,7 @@
 	padding: 8px 4px;
 	border: 1px solid var(--line);
 	border-radius: 14px;
-	background: #fff;
+	background: var(--surface);
 }
 
 .numbers dt {
@@ -261,9 +261,9 @@
 	min-width: 0;
 	min-height: 48px;
 	padding: 0 14px;
-	border: 1.5px solid #cbd5e1;
+	border: 1.5px solid var(--edge);
 	border-radius: 14px;
-	background: #fff;
+	background: var(--surface);
 	font: inherit;
 	font-size: 16px;
 	color: inherit;
@@ -282,9 +282,9 @@
 	grid-template-columns: 1fr 1fr;
 	gap: 8px;
 	padding: 14px;
-	border: 1px solid #f49aaa;
+	border: 1px solid light-dark(#f49aaa, #8a3a4b);
 	border-radius: 18px;
-	background: #fff0f2;
+	background: light-dark(#fff0f2, #32151c);
 }
 
 .confirm p {
@@ -316,7 +316,7 @@
 	padding: 10px 12px;
 	border: 1px solid var(--line);
 	border-radius: 14px;
-	background: #fff;
+	background: var(--surface);
 	text-align: left;
 }
 
@@ -348,9 +348,9 @@
 .setup-form select {
 	min-height: 48px;
 	padding: 0 14px;
-	border: 1.5px solid #cbd5e1;
+	border: 1.5px solid var(--edge);
 	border-radius: 14px;
-	background: #fff;
+	background: var(--surface);
 	font: inherit;
 	font-size: 16px;
 	color: inherit;
@@ -382,6 +382,53 @@
 	white-space: normal;
 }
 
+.theme {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 52px;
+	margin-bottom: 14px;
+	padding: 3px 4px 3px 14px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--surface);
+	font-weight: 700;
+}
+
+.theme legend {
+	float: left;
+	margin-right: auto;
+}
+
+.theme label {
+	position: relative;
+	display: grid;
+	place-items: center;
+	min-height: 44px;
+	padding: 0 12px;
+	border-radius: 11px;
+	color: var(--muted);
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.theme input {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.theme label:has(:checked) {
+	background: var(--badge);
+	color: #fff;
+}
+
+.theme label:has(:focus-visible) {
+	outline: 3px solid light-dark(#2563eb, #7aa7ff);
+	outline-offset: 2px;
+}
+
 .sounds {
 	display: flex;
 	flex-direction: row-reverse;
@@ -392,7 +439,7 @@
 	padding: 0 14px;
 	border: 1px solid var(--line);
 	border-radius: 14px;
-	background: #fff;
+	background: var(--surface);
 	font-weight: 700;
 	cursor: pointer;
 }
@@ -464,7 +511,7 @@
 	padding: 0 14px;
 	border: 1px solid var(--line);
 	border-radius: 12px;
-	background: #fff;
+	background: var(--surface);
 	color: var(--navy);
 	/* Under 16 px an iPhone zooms the page in. */
 	font: inherit;
@@ -486,7 +533,7 @@
 	width: 100%;
 	min-height: 44px;
 	padding: 10px 14px;
-	background: #fff;
+	background: var(--surface);
 	color: var(--navy);
 	font-size: 14px;
 	text-align: left;

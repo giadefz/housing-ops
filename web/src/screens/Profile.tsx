@@ -1,5 +1,11 @@
 import type { Digest, Place, Position, ScanResult } from "../model/types";
-import { Install, Notifications, SignOut, Sounds } from "../ui/AppSettings";
+import {
+	Install,
+	Notifications,
+	SignOut,
+	Sounds,
+	ThemeChoice,
+} from "../ui/AppSettings";
 import { PlacePicker } from "./PlacePicker";
 import { NewHomes } from "./profile/NewHomes";
 import { SearchFacts } from "./profile/SearchFacts";
@@ -32,6 +38,7 @@ export function Profile({
 			<Favourites {...stats.favorited} />
 			<Taste {...stats} />
 			<Install />
+			<ThemeChoice />
 			<Notifications />
 			<Sounds />
 			<SignOut />

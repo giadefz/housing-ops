@@ -14,6 +14,13 @@ import {
 	turnPushOff,
 	turnPushOn,
 } from "../pwa/push";
+import { chooseTheme, chosenTheme, type Theme } from "./theme";
+
+const THEMES: { theme: Theme; name: string }[] = [
+	{ theme: "system", name: "System" },
+	{ theme: "light", name: "Light" },
+	{ theme: "dark", name: "Black" },
+];
 
 /** The app on the home screen: a button where the browser has one, the way to do it on an iPhone. */
 export function Install() {
@@ -101,6 +108,29 @@ export function Notifications() {
 				</p>
 			)}
 		</>
+	);
+}
+
+export function ThemeChoice() {
+	const [chosen, setChosen] = useState(chosenTheme);
+	return (
+		<fieldset class="theme">
+			<legend>Theme</legend>
+			{THEMES.map(({ theme, name }) => (
+				<label key={theme}>
+					<input
+						type="radio"
+						name="theme"
+						checked={theme === chosen}
+						onChange={() => {
+							chooseTheme(theme);
+							setChosen(theme);
+						}}
+					/>
+					{name}
+				</label>
+			))}
+		</fieldset>
 	);
 }
 

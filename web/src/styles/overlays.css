@@ -7,7 +7,7 @@
 	max-width: calc(100% - 32px);
 	padding: 9px 18px;
 	border-radius: 99px;
-	background: var(--navy);
+	background: var(--badge);
 	color: #fff;
 	font-size: 14px;
 	font-weight: 700;
@@ -41,7 +41,7 @@
 	z-index: 20;
 	display: flex;
 	flex-direction: column;
-	background: #fff;
+	background: var(--surface);
 	outline: none;
 	animation: rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
@@ -64,7 +64,8 @@
 	width: 48px;
 	height: 48px;
 	border-radius: 50%;
-	background: #fff;
+	background: var(--surface);
+	color: var(--navy);
 	box-shadow: 0 3px 12px rgba(30, 41, 59, 0.25);
 }
 
@@ -280,7 +281,7 @@
 .sheet-price strong {
 	padding: 4px 12px;
 	border-radius: 10px;
-	background: var(--navy);
+	background: var(--badge);
 	color: #fff;
 	font-size: 20px;
 }
@@ -304,9 +305,9 @@
 	min-height: 44px;
 	margin: 6px 8px 6px 0;
 	padding: 0 14px;
-	border: 1.5px solid #cbd5e1;
+	border: 1.5px solid var(--edge);
 	border-radius: 12px;
-	background: #fff;
+	background: var(--surface);
 	color: var(--navy);
 	font-size: 15px;
 	font-weight: 700;
@@ -365,7 +366,7 @@
 	overflow: hidden;
 	border: 1px solid var(--line);
 	border-radius: 14px;
-	background: #e8ecef;
+	background: light-dark(#e8ecef, #1d1f24);
 }
 
 /* A point, the centre: the tiles and the pins are laid around it. */
@@ -411,7 +412,7 @@
 	right: 8px;
 	overflow: hidden;
 	border-radius: 12px;
-	background: #fff;
+	background: var(--surface);
 	box-shadow: 0 2px 8px rgb(30 41 59 / 0.25);
 }
 
@@ -432,7 +433,7 @@
 }
 
 .pin.mine svg {
-	color: var(--navy);
+	color: #1e293b;
 }
 
 .trip {
@@ -509,7 +510,7 @@
 .checks li {
 	padding: 4px 11px;
 	border-radius: 99px;
-	background: #eef1f6;
+	background: light-dark(#eef1f6, #26282f);
 	font-size: 14px;
 	font-weight: 600;
 }
@@ -519,8 +520,8 @@
 }
 
 .checks .pass {
-	background: #e2f5ec;
-	color: #05603e;
+	background: light-dark(#e2f5ec, #0f2f23);
+	color: light-dark(#05603e, #7fdcb0);
 }
 
 .checks .pass::before {
@@ -528,8 +529,8 @@
 }
 
 .checks .reject {
-	background: #fde8e8;
-	color: #a11d26;
+	background: light-dark(#fde8e8, #3a171b);
+	color: light-dark(#a11d26, #ff9ea5);
 }
 
 .checks .reject::before {
@@ -548,9 +549,9 @@
 
 /* Against the usual price of the area: dear or cheap. The arrow says it without the colour. */
 .per-m2.high {
-	color: #b3202c;
+	color: light-dark(#b3202c, #ff8f98);
 }
 
 .per-m2.low {
-	color: #17713f;
+	color: light-dark(#17713f, #6fd39b);
 }

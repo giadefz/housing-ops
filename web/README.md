@@ -89,6 +89,9 @@ There is no chat: housing-ops has no messages.
 - The app can be installed (`public/manifest.webmanifest`), from the profile or
   the browser's menu. `public/sw.js` keeps no copy of the app: it is there for
   the notifications.
+- The theme follows the system; the profile can keep it light or black, on that
+  device. Every colour has its two values in one place, `light-dark(…)` in the
+  CSS. What sits on a photo, and the night of a match, is the same in both.
 - Notifications have a switch in the profile, one for each device. The backend
   looks for new homes and matches every minute and sends them through the
   browser's push service, even with the app closed

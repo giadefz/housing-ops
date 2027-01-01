@@ -9,15 +9,15 @@ export function Logo({ size = 32 }: { size?: number }) {
 		>
 			<path
 				d="M8 19v17h24V19L20 9z"
-				fill="#fff"
-				stroke="#1e293b"
+				fill="var(--surface)"
+				stroke="var(--navy)"
 				stroke-width="3"
 				stroke-linejoin="round"
 			/>
 			<path
 				d="M3 21L20 7l17 14"
 				fill="none"
-				stroke="#1e293b"
+				stroke="var(--navy)"
 				stroke-width="3"
 				stroke-linecap="round"
 				stroke-linejoin="round"
