@@ -95,8 +95,8 @@ version (`offer_versions`), the durable record that a change happened.
 `offer show` and `GET /me/offers/:id` carry `areaPrice`: the price per square
 meter of the home, the median of its area (same market, currency, and period),
 how many homes it comes from, and a level: `low`, `usual` (within 10%), or
-`high`. It comes from every stored home with a known size, read again every ten
-minutes, and is absent when the area has fewer than five. The area is the
+`high`. It comes from every stored home with a known size, read again once a
+day, and is absent when the area has fewer than five. The area is the
 locality of the address, or its region; a country pack can give a finer one with
 `area` (Ireland: the Dublin districts).
 

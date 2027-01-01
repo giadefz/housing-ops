@@ -76,14 +76,15 @@ export function offersModule(wiring: Wiring): OffersPort {
 }
 
 /** Reading every home for each one that is opened would be a waste: areas move slowly. */
-const MEDIANS_KEPT_MS = 10 * 60 * 1000;
+const MEDIANS_KEPT_MS = 24 * 60 * 60 * 1000;
 
 function keptMedians(
 	pack: CountryPack,
 ): (store: OfferStorePort) => Promise<AreaMedians> {
 	let kept: { until: number; medians: AreaMedians } | undefined;
 	return async (store) => {
-		if (kept === undefined || kept.until < Date.now())
+		// Nothing known yet, before the first scan, is not worth keeping for a day.
+		if (!kept?.medians.size || kept.until < Date.now())
 			kept = {
 				medians: areaMedians(await store.listPricedHomes(), pack),
 				until: Date.now() + MEDIANS_KEPT_MS,
