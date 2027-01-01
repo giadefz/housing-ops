@@ -35,7 +35,7 @@ export function Profile({
 				onSave={onPlace}
 			/>
 			<NewHomes onScan={onScan} />
-			<Favourites {...stats.favorited} />
+			<Favourites offers={stats.starred} />
 			<Taste {...stats} />
 			<Install />
 			<ThemeChoice />

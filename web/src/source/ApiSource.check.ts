@@ -183,7 +183,7 @@ describe("ApiSource", () => {
 			"verdict hold",
 			"interactions viewed",
 			"verdict screened",
-			"interactions favorited",
+			"interactions starred",
 			"verdict screened",
 			"interactions viewing-requested",
 		]);

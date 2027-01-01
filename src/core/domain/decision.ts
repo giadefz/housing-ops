@@ -106,6 +106,7 @@ const SELF: unique symbol = Symbol("self");
 const USER_ACTION_STATUS: Record<UserAction, UserStatus | typeof SELF> = {
 	viewed: "viewed",
 	favorited: "favorited",
+	starred: "favorited",
 	rejected: "rejected_by_user",
 	"viewing-requested": "viewing_requested",
 	visited: "visited",

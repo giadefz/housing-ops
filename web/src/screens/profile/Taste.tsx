@@ -7,7 +7,7 @@ type Stats = Digest["stats"];
 export function Numbers({ seen, favorited, rejected }: Stats) {
 	const numbers = [
 		["Seen", `${seen.viewed}/${seen.total}`],
-		["Favourited", favorited.count],
+		["Liked", favorited.count],
 		["Rejected", rejected.count],
 	];
 	return (
@@ -22,7 +22,7 @@ export function Numbers({ seen, favorited, rejected }: Stats) {
 	);
 }
 
-export function Favourites({ offers }: Stats["favorited"]) {
+export function Favourites({ offers }: { offers: Stats["starred"] }) {
 	return (
 		<section class="profile-section">
 			<h3>Favourites</h3>
@@ -59,7 +59,7 @@ export function Taste({ topFeatures, priceBands, rejected }: Stats) {
 					[
 						"Prices",
 						<>
-							{band("Favourites", priceBands.favorited)}
+							{band("Liked", priceBands.favorited)}
 							<br />
 							{band("Overall", priceBands.overall)}
 						</>,

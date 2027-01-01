@@ -31,8 +31,10 @@ export async function buildDigest(
 }
 
 function toStats(data: DigestData): DigestStats {
+	const starred = new Set(data.starredIds);
 	return {
 		favorited: { count: data.favorited.length, offers: data.favorited },
+		starred: data.favorited.filter((offer) => starred.has(offer.id)),
 		rejected: { count: data.rejectedCount, reasons: data.rejectedReasons },
 		priceBands: {
 			favorited: priceStats(

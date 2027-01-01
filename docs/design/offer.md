@@ -111,6 +111,6 @@ recommendation and confidence, the author (agent or user), and the timestamp.
 ## Interaction record
 
 Written by `interact`: an id, the offer, the action (viewed, favorited,
-rejected, viewing-requested, visited, shared), an optional reason, and the
+starred, rejected, viewing-requested, visited, shared), an optional reason, and the
 timestamp. `viewed` is recorded when the agent surfaces an offer in a session,
 so the digest can distinguish "viewed" from "never shown".

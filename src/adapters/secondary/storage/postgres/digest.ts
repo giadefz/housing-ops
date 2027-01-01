@@ -18,6 +18,17 @@ export async function loadDigest(
 ): Promise<DigestData> {
 	return {
 		favorited: await favoritedSummaries(client, memberId),
+		starredIds: (
+			await rows(
+				client,
+				`SELECT s.offer_id AS id FROM interactions s
+			WHERE s.member_id = $1 AND s.action = 'starred' AND NOT EXISTS (
+				SELECT 1 FROM interactions l WHERE l.member_id = s.member_id
+					AND l.offer_id = s.offer_id AND l.action = 'favorited'
+					AND l.created_at > s.created_at)`,
+				[memberId],
+			)
+		).map((row) => String((row as { id: unknown }).id)),
 		rejectedCount: await countInteractions(client, memberId, "rejected"),
 		rejectedReasons: await featureCounts(
 			client,
@@ -65,7 +76,7 @@ async function favoritedSummaries(
 		WHERE dec.member_id = $1 AND o.id IN ${FAVORITED}
 		ORDER BY COALESCE((SELECT MAX(i.created_at) FROM interactions i
 			WHERE i.offer_id = o.id AND i.member_id = dec.member_id
-				AND i.action = 'favorited'), '') DESC, o.fetched_at DESC, o.id`,
+				AND i.action IN ('favorited', 'starred')), '') DESC, o.fetched_at DESC, o.id`,
 		[memberId],
 	);
 	return records.map((record) => toSummary(record));

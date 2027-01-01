@@ -102,7 +102,12 @@ export class ApiSource implements HomeSource {
 	vote(card: DeckCard, choice: Choice): Promise<void> {
 		return choice === "pass"
 			? this.answer(card, "rejected", "reject", "Passed in the deck")
-			: this.answer(card, "favorited", "screened", "Liked in the deck");
+			: this.answer(
+					card,
+					choice === "favourite" ? "starred" : "favorited",
+					"screened",
+					"Liked in the deck",
+				);
 	}
 
 	undo(card: DeckCard): Promise<void> {

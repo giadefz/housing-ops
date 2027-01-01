@@ -297,7 +297,10 @@ describe("digest", () => {
 		) =>
 			interact({
 				store,
-				clock: { now: () => `2026-10-${day}T00:00:00.000Z` },
+				clock: {
+					now: () =>
+						`2026-10-${day.includes("T") ? `${day}:00` : `${day}T00:00`}:00.000Z`,
+				},
 				memberId,
 				offerId,
 				input: { action },
@@ -312,6 +315,23 @@ describe("digest", () => {
 		await react("07", MEMBER, "offer-2", "viewed");
 		await react("08", MEMBER, "offer-2", "favorited");
 		expect(await liked()).toEqual(["offer-2", "offer-1"]);
+
+		// A star is a like that is also a favourite; a plain like later is not one.
+		const starred = async () => {
+			const data = await store.loadDigest(MEMBER);
+			return data.favorited
+				.map(({ id }) => id)
+				.filter((id) => data.starredIds.includes(id));
+		};
+		expect(await starred()).toEqual([]);
+		await react("08T01", MEMBER, "offer-1", "starred");
+		expect(await starred()).toEqual(["offer-1"]);
+		await react("08T02", MEMBER, "offer-1", "viewed");
+		expect(await starred()).toEqual([]);
+		await react("08T03", MEMBER, "offer-1", "favorited");
+		expect(await starred()).toEqual([]);
+		// Back to the order the lines below expect.
+		await react("08T04", MEMBER, "offer-2", "favorited");
 
 		// What somebody else likes does not move my list.
 		await store.saveInvite({

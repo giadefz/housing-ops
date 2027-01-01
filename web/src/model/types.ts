@@ -189,6 +189,7 @@ export interface PriceStats {
 
 export interface DigestStats {
 	favorited: { count: number; offers: OfferSummary[] };
+	starred: OfferSummary[];
 	rejected: { count: number; reasons: FeatureCount[] };
 	priceBands: {
 		favorited: PriceStats | null;

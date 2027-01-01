@@ -105,6 +105,8 @@ export interface FeatureCount {
 /** Aggregates the profile digest needs, gathered at call time. */
 export interface DigestData {
 	favorited: OfferSummary[];
+	/** Offers whose last like was a star. May name offers no longer liked. */
+	starredIds: string[];
 	rejectedCount: number;
 	rejectedReasons: FeatureCount[];
 	allPrices: number[];

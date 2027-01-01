@@ -17,6 +17,17 @@ export function loadDigest(
 ): DigestData {
 	return {
 		favorited: favoritedSummaries(database, memberId),
+		starredIds: database
+			.prepare(
+				`SELECT s.offer_id AS id FROM interactions s
+			WHERE s.member_id = ? AND s.action = 'starred' AND NOT EXISTS (
+				SELECT 1 FROM interactions l WHERE l.member_id = s.member_id
+					AND l.offer_id = s.offer_id AND l.action = 'favorited'
+					AND l.created_at > s.created_at)`,
+			)
+			.pluck()
+			.all(memberId)
+			.map(String),
 		rejectedCount: scalar(
 			database,
 			"SELECT COUNT(*) AS n FROM interactions WHERE member_id = ? AND action = 'rejected'",
@@ -68,7 +79,7 @@ function favoritedSummaries(
 			WHERE dec.member_id = ? AND o.id IN ${FAVORITED}
 			ORDER BY COALESCE((SELECT MAX(i.created_at) FROM interactions i
 				WHERE i.offer_id = o.id AND i.member_id = dec.member_id
-					AND i.action = 'favorited'), '') DESC, o.fetched_at DESC, o.id`,
+					AND i.action IN ('favorited', 'starred')), '') DESC, o.fetched_at DESC, o.id`,
 		)
 		.all(memberId, memberId);
 	return records.map((record) => toSummary(record));

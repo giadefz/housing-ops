@@ -143,7 +143,7 @@ root (D72). Request bodies are JSON; malformed or schema-invalid bodies return
 | `match list` | — | `{ matches: [{ offer: OfferSummary, likedBy: [{ memberId, name, userStatus }] }] }` — offers this member and at least one other both like, newest match first |
 | `offer get <id>` | id | `{ offer, decision?, feed?, analyses, interactions, verdicts }` |
 | `verdict set <id> --tier triage\|analyse --verdict screened\|shortlist\|reject\|hold --reason text [--pros a,b] [--cons a,b] [--price-assessment text] [--red-flags a,b] [--recommendation text] [--confidence 0-1]` | id + fields | `{ analysisId }` |
-| `interact <id> --action viewed\|favorited\|rejected\|viewing-requested\|visited\|shared [--reason text]` | id + fields | `{ interactionId, userStatus }` |
+| `interact <id> --action viewed\|favorited\|starred\|rejected\|viewing-requested\|visited\|shared [--reason text]` | id + fields | `{ interactionId, userStatus }` |
 | `profile digest` | — | `{ profile, stats: { favorited, rejected, priceBands, topFeatures, seen }, generatedAt }` |
 | `profile get [path]` | optional path | `{ path, value }` |
 | `profile set <path> <json-value>` | path + value | `{ path, value }` — validated write |

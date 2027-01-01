@@ -38,6 +38,7 @@ export const ANALYSIS_AUTHORS = ["agent", "user"] as const;
 export const INTERACTION_ACTIONS = [
 	"viewed",
 	"favorited",
+	"starred",
 	"rejected",
 	"viewing-requested",
 	"visited",

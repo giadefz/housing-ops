@@ -181,6 +181,8 @@ export interface PriceStats {
 /** The profile digest: explicit profile plus interaction stats. */
 export interface DigestStats {
 	favorited: { count: number; offers: OfferSummary[] };
+	/** The liked offers that were starred. */
+	starred: OfferSummary[];
 	rejected: { count: number; reasons: FeatureCount[] };
 	priceBands: { favorited: PriceStats | null; overall: PriceStats | null };
 	topFeatures: {
