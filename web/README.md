@@ -27,6 +27,12 @@ Point `VITE_API_TARGET` at the backend for `npm run dev` (default
 `HOUSING_OPS_PUBLIC_URL` and Keycloak redirect URI must include the dev origin;
 the compose setup serves the built app on `http://localhost:3000`.
 
+## Where things are
+
+`src/App.tsx` puts together the state (`src/state/`) and the screens
+(`src/screens/`). Shared pieces are in `src/ui/`, pure functions in `src/model/`,
+the API in `src/source/`. Read `skills/write-frontend/` before changing any of it.
+
 ## How it connects
 
 `src/source/ApiSource.ts` implements `HomeSource`:

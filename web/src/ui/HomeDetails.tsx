@@ -11,7 +11,7 @@ import {
 	safeUrl,
 	titleOf,
 } from "../model/format";
-import type { DeckCard, Match, Note } from "../model/types";
+import type { Check, DeckCard, Home, Match, Note } from "../model/types";
 import { EircodeButton } from "./EircodeButton";
 import { ExternalIcon } from "./Icons";
 import { MiniMap } from "./MiniMap";
@@ -36,12 +36,9 @@ export function HomeDetails({
 }) {
 	const { home, viewingRequested, checks = [], notes = [] } = card;
 	const { prices = [] } = home;
-	const [requesting, setRequesting] = useState(false);
-	const [requested, setRequested] = useState(Boolean(viewingRequested));
-	const [error, setError] = useState<string>();
+	const viewing = useViewing(Boolean(viewingRequested), onRequestViewing);
 	const title = titleOf(home);
 	const url = safeUrl(home.url);
-	const asking = match?.likedBy.filter((p) => p.viewingRequested) ?? [];
 
 	return (
 		<div class="details" tabIndex={0}>
@@ -58,65 +55,18 @@ export function HomeDetails({
 				<EircodeButton key={code} code={code} />
 			))}
 			<TripLine to={home.position} />
-			{match && (
-				<p class="strip">
-					{match.closed
-						? "This home is off the market."
-						: `You and ${namesOf(match.likedBy)} like this home.`}
-					{!match.closed &&
-						asking.length > 0 &&
-						` ${namesOf(asking)} asked for a viewing.`}
-				</p>
-			)}
+			{match && <MatchStrip match={match} />}
 			{home.photos[0]?.placeholder && (
 				<p class="hint">
 					This listing has no photos yet: the picture is a drawing.
 				</p>
 			)}
-			<dl class="facts">
-				{factsOf(home).map(([name, value]) => (
-					<div key={name}>
-						<dt>{name}</dt>
-						<dd
-							class={
-								name === "Price per m²"
-									? `per-m2 ${home.areaPrice?.level ?? ""}`
-									: undefined
-							}
-						>
-							{value}
-						</dd>
-					</div>
-				))}
-			</dl>
+			<Facts home={home} />
 			{map && home.position && (
 				<MiniMap position={home.position} title={title} />
 			)}
-			{prices.length > 1 && (
-				<section>
-					<h3>Price history</h3>
-					<ul class="plain">
-						{prices.map(({ amount, since }) => (
-							<li key={since}>
-								{priceLabel({ ...home.price, amount })} since{" "}
-								{dateLabel(since)}
-							</li>
-						))}
-					</ul>
-				</section>
-			)}
-			{checks.length > 0 && (
-				<section>
-					<h3>Against your profile</h3>
-					<ul class="checks">
-						{checks.map((check) => (
-							<li key={check.rule} class={check.outcome}>
-								{checkLabel(check)}
-							</li>
-						))}
-					</ul>
-				</section>
-			)}
+			{prices.length > 1 && <PriceHistory home={home} prices={prices} />}
+			{checks.length > 0 && <Checks checks={checks} />}
 			{notes.length > 0 && (
 				<section>
 					<h3>Your agent's notes</h3>
@@ -147,23 +97,12 @@ export function HomeDetails({
 					<button
 						type="button"
 						class="primary"
-						disabled={requested || requesting}
-						onClick={() => {
-							setRequesting(true);
-							setError(undefined);
-							void onRequestViewing()
-								.then(() => setRequested(true))
-								.catch((reason: unknown) =>
-									setError(
-										reason instanceof Error
-											? reason.message
-											: "Could not request a viewing",
-									),
-								)
-								.finally(() => setRequesting(false));
-						}}
+						disabled={viewing.requested || viewing.busy}
+						onClick={viewing.request}
 					>
-						{requested ? "Viewing requested" : "Request viewing"}
+						{viewing.requested
+							? "Viewing requested"
+							: "Request viewing"}
 					</button>
 				)}
 				{onEnd && match && !match.closed && (
@@ -172,8 +111,104 @@ export function HomeDetails({
 					</button>
 				)}
 			</div>
-			{error && <p class="hint">{error}</p>}
+			{viewing.error && <p class="hint">{viewing.error}</p>}
 		</div>
+	);
+}
+
+/** Asking for a viewing: once, and saying what went wrong. */
+function useViewing(already: boolean, ask: () => Promise<void>) {
+	const [busy, setBusy] = useState(false);
+	const [requested, setRequested] = useState(already);
+	const [error, setError] = useState<string>();
+	const request = () => {
+		setBusy(true);
+		setError(undefined);
+		void ask()
+			.then(() => setRequested(true))
+			.catch((reason: unknown) =>
+				setError(
+					reason instanceof Error
+						? reason.message
+						: "Could not request a viewing",
+				),
+			)
+			.finally(() => setBusy(false));
+	};
+	return { busy, requested, error, request };
+}
+
+/** Who else likes this home, and who asked to see it. */
+function MatchStrip({ match: { closed, likedBy } }: { match: Match }) {
+	const asking = likedBy.filter((person) => person.viewingRequested);
+	return (
+		<p class="strip">
+			{closed
+				? "This home is off the market."
+				: `You and ${namesOf(likedBy)} like this home.`}
+			{!closed &&
+				asking.length > 0 &&
+				` ${namesOf(asking)} asked for a viewing.`}
+		</p>
+	);
+}
+
+function Facts({ home }: { home: Home }) {
+	return (
+		<dl class="facts">
+			{factsOf(home).map(([name, value]) => (
+				<div key={name}>
+					<dt>{name}</dt>
+					<dd
+						class={
+							name === "Price per m²"
+								? `per-m2 ${home.areaPrice?.level ?? ""}`
+								: undefined
+						}
+					>
+						{value}
+					</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
+function PriceHistory({
+	home,
+	prices,
+}: {
+	home: Home;
+	prices: NonNullable<Home["prices"]>;
+}) {
+	return (
+		<section>
+			<h3>Price history</h3>
+			<ul class="plain">
+				{prices.map(({ amount, since }) => (
+					<li key={since}>
+						{priceLabel({ ...home.price, amount })} since{" "}
+						{dateLabel(since)}
+					</li>
+				))}
+			</ul>
+		</section>
+	);
+}
+
+/** How the home does against the rules of the profile. */
+function Checks({ checks }: { checks: Check[] }) {
+	return (
+		<section>
+			<h3>Against your profile</h3>
+			<ul class="checks">
+				{checks.map((check) => (
+					<li key={check.rule} class={check.outcome}>
+						{checkLabel(check)}
+					</li>
+				))}
+			</ul>
+		</section>
 	);
 }
 

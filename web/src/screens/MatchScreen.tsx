@@ -1,8 +1,9 @@
+import type { RefObject } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { burst, burstFrom, clear } from "../fx/burst";
 import { play } from "../fx/play";
 import { namesOf, placeLabel, priceLabel, titleOf } from "../model/format";
-import type { Match } from "../model/types";
+import type { Match, Photo } from "../model/types";
 import { Avatar } from "../ui/Avatar";
 import { Dialog } from "../ui/Dialog";
 import { HeartIcon } from "../ui/Icons";
@@ -40,26 +41,7 @@ export function MatchScreen({
 	const { home } = match.card;
 	const partner = namesOf(match.likedBy);
 
-	useEffect(() => clear, []);
-	useEffect(() => {
-		if (still) {
-			play("match");
-			return;
-		}
-		play("knock");
-		const timers = [
-			setTimeout(() => play("door"), OPENS),
-			setTimeout(() => {
-				play("match");
-				burstFrom(door.current, { count: 70, up: 760, wide: 460 });
-			}, CHEERS),
-			setTimeout(
-				() => burstFrom(door.current, { count: 40, up: 620 }),
-				CHEERS + 420,
-			),
-		];
-		return () => timers.forEach(clearTimeout);
-	}, [still, home.id]);
+	useShow(door, still, home.id);
 
 	/** The home behind the door moves a little with the finger, as behind a real one. */
 	const lean = (event: PointerEvent) => {
@@ -93,23 +75,8 @@ export function MatchScreen({
 				}}
 			>
 				<h2>CASA MATCH!</h2>
-				<div class="door" ref={door} aria-hidden="true">
-					<span class="door-light" />
-					<div class="door-room">
-						<Picture photo={home.photos[0]!} alt="" />
-					</div>
-					<div class="door-leaf">
-						<span class="door-window" />
-						<span class="door-knob" />
-					</div>
-				</div>
-				<div class="pair" aria-hidden="true">
-					<Avatar name="You" size={64} />
-					<span class="link">
-						<HeartIcon size={22} />
-					</span>
-					<Avatar name={partner} size={64} />
-				</div>
+				<Door door={door} photo={home.photos[0]!} />
+				<Pair partner={partner} />
 				<div class="match-words">
 					<p class="both">You & {partner} both like this home</p>
 					<h3>{titleOf(home)}</h3>
@@ -132,5 +99,66 @@ export function MatchScreen({
 				</button>
 			</div>
 		</Dialog>
+	);
+}
+
+/** The knock, the door that opens and the cheers, each at its time. */
+function useShow(
+	door: RefObject<HTMLDivElement | null>,
+	still: boolean,
+	id: string,
+): void {
+	useEffect(() => clear, []);
+	useEffect(() => {
+		if (still) {
+			play("match");
+			return;
+		}
+		play("knock");
+		const timers = [
+			setTimeout(() => play("door"), OPENS),
+			setTimeout(() => {
+				play("match");
+				burstFrom(door.current, { count: 70, up: 760, wide: 460 });
+			}, CHEERS),
+			setTimeout(
+				() => burstFrom(door.current, { count: 40, up: 620 }),
+				CHEERS + 420,
+			),
+		];
+		return () => timers.forEach(clearTimeout);
+	}, [still, id]);
+}
+
+function Door({
+	door,
+	photo,
+}: {
+	door: RefObject<HTMLDivElement | null>;
+	photo: Photo;
+}) {
+	return (
+		<div class="door" ref={door} aria-hidden="true">
+			<span class="door-light" />
+			<div class="door-room">
+				<Picture photo={photo} alt="" />
+			</div>
+			<div class="door-leaf">
+				<span class="door-window" />
+				<span class="door-knob" />
+			</div>
+		</div>
+	);
+}
+
+function Pair({ partner }: { partner: string }) {
+	return (
+		<div class="pair" aria-hidden="true">
+			<Avatar name="You" size={64} />
+			<span class="link">
+				<HeartIcon size={22} />
+			</span>
+			<Avatar name={partner} size={64} />
+		</div>
 	);
 }

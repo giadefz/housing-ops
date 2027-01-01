@@ -1,6 +1,13 @@
 import { useState } from "preact/hooks";
 import type { Market, ProfileDraft } from "../model/types";
 
+/** What was typed between the commas. */
+const listOf = (text: string): string[] =>
+	text
+		.split(",")
+		.map((part) => part.trim())
+		.filter((part) => part.length > 0);
+
 export function ProfileSetup({
 	onCreate,
 }: {
@@ -16,6 +23,26 @@ export function ProfileSetup({
 	const amount = Number(max);
 	const valid = Number.isFinite(amount) && amount > 0;
 
+	const save = () => {
+		setBusy(true);
+		setError(undefined);
+		void onCreate({
+			market,
+			country,
+			budget: { max: amount, currency },
+			areas: listOf(areas),
+			gate: true,
+		})
+			.catch((reason: unknown) =>
+				setError(
+					reason instanceof Error
+						? reason.message
+						: "Could not save your profile",
+				),
+			)
+			.finally(() => setBusy(false));
+	};
+
 	return (
 		<main class="page profile setup">
 			<h2 tabIndex={-1}>Set up your search</h2>
@@ -27,27 +54,7 @@ export function ProfileSetup({
 				class="setup-form"
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (!valid || busy) return;
-					setBusy(true);
-					setError(undefined);
-					void onCreate({
-						market,
-						country,
-						budget: { max: amount, currency },
-						areas: areas
-							.split(",")
-							.map((area) => area.trim())
-							.filter((area) => area.length > 0),
-						gate: true,
-					})
-						.catch((reason: unknown) => {
-							setError(
-								reason instanceof Error
-									? reason.message
-									: "Could not save your profile",
-							);
-						})
-						.finally(() => setBusy(false));
+					if (valid && !busy) save();
 				}}
 			>
 				<label for="setup-market">Market</label>

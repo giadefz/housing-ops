@@ -2,33 +2,22 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { clear } from "../fx/burst";
 import { cheer, play, readySounds } from "../fx/play";
 import type { Choice, Deck, DeckCard, ScanResult } from "../model/types";
+import type { Votes } from "../state/useVotes";
 import { expand } from "../ui/expand";
 import { Thumbs } from "../ui/Gallery";
-import { HomeCard, type Action } from "../ui/HomeCard";
+import { HomeCard, type CardRole } from "../ui/HomeCard";
 import { HomeDetails } from "../ui/HomeDetails";
-import { CrossIcon, HeartIcon, RewindIcon, StarIcon } from "../ui/Icons";
-import { Logo } from "../ui/Logo";
+import { useKeys } from "../ui/useKeys";
 import { useScan } from "../ui/useScan";
-import { useSwipe } from "../ui/useSwipe";
-
-export interface Leaving {
-	card: DeckCard;
-	action: Action;
-	key: string;
-}
+import { useSwipe } from "../ui/swipe/useSwipe";
+import { EmptyDeck } from "./EmptyDeck";
+import { VoteButtons } from "./VoteButtons";
 
 interface Props {
 	deck: Deck;
-	leaving: Leaving[];
-	/** The card an undo has just brought back, and the vote it left with. */
-	returned: { card: DeckCard; action: Action } | null;
-	canUndo: boolean;
+	votes: Votes;
 	/** True while a sheet is on top. */
 	blocked: boolean;
-	onVote: (action: Action) => void;
-	/** A button or a key: the same as `onVote`, guarded against double presses. */
-	onPress: (action: Action, at: number) => void;
-	onUndo: (at: number) => void;
 	/** The photo on show of a home. */
 	photoAt: (id: string) => number;
 	onPhoto: (id: string, at: number) => void;
@@ -37,31 +26,54 @@ interface Props {
 	/** There is room for everything about the home beside its photo. */
 	wide: boolean;
 	onRequestViewing: (card: DeckCard) => Promise<void>;
-	onGone: (key: string) => void;
 	onDragging: (dragging: boolean) => void;
 	onRefresh: () => void;
 	onScan: () => Promise<ScanResult>;
 }
 
-const KEYS: Record<string, Action> = {
+const KEYS: Record<string, Choice> = {
 	ArrowLeft: "pass",
 	ArrowRight: "like",
 	ArrowUp: "favourite",
 };
 
+interface Layer {
+	card: DeckCard;
+	role: CardRole;
+	action?: Choice;
+	/** The flight to end when the card is out of sight. */
+	flight?: string;
+}
+
+/** The card under, the card on top, and the ones still flying away. */
+function layersOf(deck: Deck, { returned, leaving }: Votes): Layer[] {
+	const [top, next] = deck.cards;
+	const layers: Layer[] = [];
+	if (next) layers.push({ card: next, role: "under" });
+	if (top) {
+		const back = returned?.card.home.id === top.home.id;
+		layers.push({
+			card: top,
+			role: "top",
+			action: back ? returned?.action : undefined,
+		});
+	}
+	for (const { card, action, key } of leaving)
+		layers.push({ card, role: "leaving", action, flight: key });
+	return layers;
+}
+
 export function Explore(props: Props) {
-	const { deck, leaving, returned, blocked } = props;
-	const { scanning, scanMessage, runScan } = useScan(props.onScan);
+	const { deck, votes, blocked, wide, photoAt, onPhoto, onZoom } = props;
+	const scan = useScan(props.onScan);
 	/** The button that has just voted, for as long as it pops. */
-	const [popped, setPopped] = useState<Action | null>(null);
-	const lastLeft = leaving.at(-1);
+	const [popped, setPopped] = useState<Choice | null>(null);
+	const lastLeft = votes.leaving.at(-1);
 	useEffect(() => setPopped(lastLeft?.action ?? null), [lastLeft?.key]);
 	useEffect(readySounds, []);
 	useEffect(() => clear, []);
 	const stack = useRef<HTMLDivElement>(null);
-	const [top, next] = deck.cards;
-	const latest = useRef(props);
-	latest.current = props;
+	const top = deck.cards[0];
 
 	// When the deck runs out the focus goes where the next step is.
 	const onward = useRef<HTMLButtonElement>(null);
@@ -78,57 +90,26 @@ export function Explore(props: Props) {
 	}, [over, blocked]);
 
 	useSwipe(stack, {
-		onSwipe: (choice: Choice) => props.onVote(choice),
+		onSwipe: (choice) => void votes.vote(choice),
 		onDragging: props.onDragging,
 		onNear: () => play("near"),
 	});
 
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			const now = latest.current;
-			if (now.blocked || event.ctrlKey || event.metaKey || event.altKey)
-				return;
-			const action = KEYS[event.key];
-			const enter =
-				event.key === "Enter" &&
-				!(event.target as Element).closest("button, a");
-			const undo = event.key === "z" || event.key === "Z";
-			if (!action && !undo && !enter) return;
-			event.preventDefault();
-			if (event.repeat) return;
-			if (action) now.onPress(action, event.timeStamp);
-			else if (undo) now.onUndo(event.timeStamp);
-			else if (now.wide && now.deck.cards[0]) now.onZoom();
-			else expand(stack.current?.querySelector(".card.top"));
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, []);
-
-	// The card under, the card on top, and the ones still flying away.
-	const layers = [
-		...(next ? [{ card: next, role: "under" as const }] : []),
-		...(top
-			? [
-					{
-						card: top,
-						role: "top" as const,
-						action:
-							returned?.card.home.id === top.home.id
-								? returned.action
-								: undefined,
-					},
-				]
-			: []),
-		...leaving.map((l) => ({
-			card: l.card,
-			role: "leaving" as const,
-			action: l.action,
-			gone: l.key,
-		})),
-	];
-
-	const none = !top || blocked;
+	useKeys((event) => {
+		if (blocked || event.ctrlKey || event.metaKey || event.altKey) return;
+		const action = KEYS[event.key];
+		const enter =
+			event.key === "Enter" &&
+			!(event.target as Element).closest("button, a");
+		const undo = event.key === "z" || event.key === "Z";
+		if (!action && !undo && !enter) return;
+		event.preventDefault();
+		if (event.repeat) return;
+		if (action) votes.pressVote(action, event.timeStamp);
+		else if (undo) votes.pressUndo(event.timeStamp);
+		else if (wide && top) onZoom();
+		else expand(stack.current?.querySelector(".card.top"));
+	});
 
 	return (
 		<main
@@ -137,62 +118,34 @@ export function Explore(props: Props) {
 		>
 			<div class="stack" ref={stack}>
 				{!top && (
-					<div class="done">
-						<Logo size={88} />
-						<h2>No homes to vote on</h2>
-						<p>
-							New listings that pass your profile will appear
-							here.
-						</p>
-						<button
-							ref={onward}
-							type="button"
-							class="primary"
-							disabled={scanning}
-							onClick={() => void runScan()}
-						>
-							{scanning ? "Scanning…" : "Scan for new homes"}
-						</button>
-						<button
-							type="button"
-							class="secondary"
-							onClick={props.onRefresh}
-						>
-							Check for more
-						</button>
-						{scanMessage && (
-							<p class="about" role="status">
-								{scanMessage}
-							</p>
-						)}
-					</div>
+					<EmptyDeck
+						scan={scan}
+						button={onward}
+						onRefresh={props.onRefresh}
+					/>
 				)}
-				{layers.map((layer) => (
+				{layersOf(deck, votes).map(({ card, role, action, flight }) => (
 					<HomeCard
-						key={layer.card.home.id}
-						card={layer.card}
-						role={layer.role}
-						action={"action" in layer ? layer.action : undefined}
-						at={props.photoAt(layer.card.home.id)}
-						onAt={(at) => props.onPhoto(layer.card.home.id, at)}
-						onZoom={props.onZoom}
-						wide={props.wide}
-						onRequestViewing={() =>
-							props.onRequestViewing(layer.card)
-						}
-						onGone={() =>
-							"gone" in layer && props.onGone(layer.gone)
-						}
+						key={card.home.id}
+						card={card}
+						role={role}
+						action={action}
+						at={photoAt(card.home.id)}
+						onAt={(at) => onPhoto(card.home.id, at)}
+						onZoom={onZoom}
+						wide={wide}
+						onRequestViewing={() => props.onRequestViewing(card)}
+						onGone={() => flight && votes.gone(flight)}
 					/>
 				))}
 			</div>
-			{props.wide && top && (
+			{wide && top && (
 				<>
 					<Thumbs
 						key={`photos-${top.home.id}`}
 						photos={top.home.photos}
-						at={props.photoAt(top.home.id)}
-						onAt={(at) => props.onPhoto(top.home.id, at)}
+						at={photoAt(top.home.id)}
+						onAt={(at) => onPhoto(top.home.id, at)}
 					/>
 					<aside aria-label="About this home">
 						<HomeDetails
@@ -203,54 +156,7 @@ export function Explore(props: Props) {
 					</aside>
 				</>
 			)}
-			<div class="actions" role="group" aria-label="Vote">
-				<button
-					type="button"
-					class="round small rewind"
-					aria-label="Undo the last vote"
-					aria-keyshortcuts="Z"
-					disabled={!props.canUndo || blocked}
-					onClick={(e) => props.onUndo(e.timeStamp)}
-				>
-					<RewindIcon size={24} />
-				</button>
-				<button
-					type="button"
-					class="round pass"
-					aria-keyshortcuts="ArrowLeft"
-					disabled={none}
-					onClick={(e) => props.onPress("pass", e.timeStamp)}
-				>
-					<span class="disc">
-						<CrossIcon size={28} />
-					</span>
-					<span class="label">Pass</span>
-				</button>
-				<button
-					type="button"
-					class="round star"
-					aria-keyshortcuts="ArrowUp"
-					disabled={none}
-					onClick={(e) => props.onPress("favourite", e.timeStamp)}
-				>
-					<span class="disc">
-						<StarIcon size={30} />
-					</span>
-					<span class="label">Favourite</span>
-				</button>
-				<button
-					type="button"
-					class="round heart"
-					aria-keyshortcuts="ArrowRight"
-					disabled={none}
-					onClick={(e) => props.onPress("like", e.timeStamp)}
-				>
-					<span class="disc">
-						<HeartIcon size={32} />
-					</span>
-					<span class="label">Like</span>
-				</button>
-			</div>
+			<VoteButtons votes={votes} empty={over} blocked={blocked} />
 		</main>
 	);
 }

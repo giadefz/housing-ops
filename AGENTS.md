@@ -72,6 +72,8 @@ to end rather than improvising.
   Keycloak + Postgres, bootstrap, invites, and hosted settings.
 - **Adding a source** ("add a provider", "scrape <portal>") —
   `skills/write-provider/`: how to write and test one.
+- **Changing the app** (`web/`: a screen, a button, a style) —
+  `skills/write-frontend/`: where code goes, the rules, and the checks to run.
 - **Pushing matches elsewhere** ("notify me", "Telegram", "webhook", "add a
   publisher") — `skills/write-publisher/`: how to write a process publisher.
 

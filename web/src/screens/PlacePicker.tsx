@@ -21,48 +21,8 @@ export function PlacePicker({
 	country: string;
 	onSave: (place: Place | null) => Promise<void>;
 }) {
-	const [draft, setDraft] = useState<Place>();
-	const [words, setWords] = useState("");
-	const [found, setFound] = useState<Found[]>([]);
-	const [busy, setBusy] = useState(false);
-	const [problem, setProblem] = useState<string>();
-
-	/** One thing at a time, and what goes wrong is said. */
-	const attempt = async (work: () => Promise<void>, failed: string) => {
-		setBusy(true);
-		setProblem(undefined);
-		try {
-			await work();
-		} catch {
-			setProblem(failed);
-		} finally {
-			setBusy(false);
-		}
-	};
-	const close = () => {
-		setDraft(undefined);
-		setFound([]);
-		setWords("");
-		setProblem(undefined);
-	};
-	const save = (next: Place | null) =>
-		attempt(async () => {
-			await onSave(next);
-			close();
-		}, "Your place was not saved. Please try again.");
-	const search = () =>
-		attempt(async () => {
-			setFound([]);
-			const answer = await fetch(searchUrl(words.trim(), country), {
-				signal: AbortSignal.timeout(PATIENCE_MS),
-				referrerPolicy: "origin",
-			});
-			if (!answer.ok) throw new Error(`Search answered ${answer.status}`);
-			const places = readFound(await answer.json());
-			setFound(places);
-			if (places.length === 0)
-				setProblem("Nothing found: try other words, or move the map.");
-		}, "The search did not answer. You can still move the map.");
+	const edit = usePlaceDraft(country, onSave);
+	const { draft, setDraft, found, busy, problem } = edit;
 
 	return (
 		<section class="profile-section place">
@@ -85,40 +45,9 @@ export function PlacePicker({
 			)}
 			{draft && (
 				<>
-					<form
-						class="place-search"
-						onSubmit={(event) => {
-							event.preventDefault();
-							if (words.trim() && !busy) void search();
-						}}
-					>
-						<input
-							type="search"
-							aria-label="Address or name of the place"
-							placeholder="Address or name"
-							value={words}
-							onInput={(e) => setWords(e.currentTarget.value)}
-						/>
-						<button type="submit" class="secondary" disabled={busy}>
-							Search
-						</button>
-					</form>
+					<SearchBox busy={busy} {...edit.query} />
 					{found.length > 0 && (
-						<ul class="place-found">
-							{found.map(({ address, place: at }) => (
-								<li key={address}>
-									<button
-										type="button"
-										onClick={() => {
-											setDraft(at);
-											setFound([]);
-										}}
-									>
-										{address}
-									</button>
-								</li>
-							))}
-						</ul>
+						<FoundPlaces found={found} onPick={edit.pick} />
 					)}
 					<MapView
 						centre={draft}
@@ -151,7 +80,7 @@ export function PlacePicker({
 					disabled={busy}
 					onClick={() =>
 						draft
-							? void save(draft)
+							? void edit.save(draft)
 							: setDraft(place ?? near ?? DUBLIN)
 					}
 				>
@@ -166,12 +95,134 @@ export function PlacePicker({
 						type="button"
 						class="secondary"
 						disabled={busy}
-						onClick={() => (draft ? close() : void save(null))}
+						onClick={() =>
+							draft ? edit.close() : void edit.save(null)
+						}
 					>
 						{draft ? "Cancel" : "Remove"}
 					</button>
 				)}
 			</div>
 		</section>
+	);
+}
+
+/** A place being chosen: nothing is saved until `save`. */
+function usePlaceDraft(
+	country: string,
+	onSave: (place: Place | null) => Promise<void>,
+) {
+	const [draft, setDraft] = useState<Place>();
+	const [words, setWords] = useState("");
+	const [found, setFound] = useState<Found[]>([]);
+	const [busy, setBusy] = useState(false);
+	const [problem, setProblem] = useState<string>();
+
+	/** One thing at a time, and what goes wrong is said. */
+	const attempt = async (work: () => Promise<void>, failed: string) => {
+		setBusy(true);
+		setProblem(undefined);
+		try {
+			await work();
+		} catch {
+			setProblem(failed);
+		} finally {
+			setBusy(false);
+		}
+	};
+	const close = () => {
+		setDraft(undefined);
+		setFound([]);
+		setWords("");
+		setProblem(undefined);
+	};
+	const save = (next: Place | null) =>
+		attempt(async () => {
+			await onSave(next);
+			close();
+		}, "Your place was not saved. Please try again.");
+	const search = () => {
+		if (!words.trim() || busy) return;
+		void attempt(async () => {
+			setFound([]);
+			const answer = await fetch(searchUrl(words.trim(), country), {
+				signal: AbortSignal.timeout(PATIENCE_MS),
+				referrerPolicy: "origin",
+			});
+			if (!answer.ok) throw new Error(`Search answered ${answer.status}`);
+			const places = readFound(await answer.json());
+			setFound(places);
+			if (places.length === 0)
+				setProblem("Nothing found: try other words, or move the map.");
+		}, "The search did not answer. You can still move the map.");
+	};
+	const pick = (place: Place) => {
+		setDraft(place);
+		setFound([]);
+	};
+
+	return {
+		draft,
+		setDraft,
+		found,
+		pick,
+		busy,
+		problem,
+		save,
+		close,
+		query: { words, onWords: setWords, onSearch: search },
+	};
+}
+
+function SearchBox({
+	busy,
+	words,
+	onWords,
+	onSearch,
+}: {
+	busy: boolean;
+	words: string;
+	onWords: (words: string) => void;
+	onSearch: () => void;
+}) {
+	return (
+		<form
+			class="place-search"
+			onSubmit={(event) => {
+				event.preventDefault();
+				onSearch();
+			}}
+		>
+			<input
+				type="search"
+				aria-label="Address or name of the place"
+				placeholder="Address or name"
+				value={words}
+				onInput={(e) => onWords(e.currentTarget.value)}
+			/>
+			<button type="submit" class="secondary" disabled={busy}>
+				Search
+			</button>
+		</form>
+	);
+}
+
+function FoundPlaces({
+	found,
+	onPick,
+}: {
+	found: Found[];
+	onPick: (place: Place) => void;
+}) {
+	return (
+		<ul class="place-found">
+			{found.map(({ address, place }) => (
+				<li key={address}>
+					<button type="button" onClick={() => onPick(place)}>
+						{address}
+					</button>
+				</li>
+			))}
+		</ul>
 	);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { play, setSounds, soundsOn } from "../fx/play";
 import {
 	canInstall,
 	install,
@@ -100,5 +101,47 @@ export function Notifications() {
 				</p>
 			)}
 		</>
+	);
+}
+
+export function Sounds() {
+	const [on, setOn] = useState(soundsOn);
+	return (
+		<label class="sounds">
+			<input
+				type="checkbox"
+				role="switch"
+				checked={on}
+				onChange={(event) => {
+					const next = event.currentTarget.checked;
+					setSounds(next);
+					setOn(next);
+					// The answer to the switch is a sound.
+					play("yes");
+				}}
+			/>
+			Sounds
+		</label>
+	);
+}
+
+export function SignOut() {
+	return (
+		<form
+			method="post"
+			action="/auth/logout"
+			onSubmit={(event) => {
+				// Whoever signs in next on this device must not get my news.
+				event.preventDefault();
+				const form = event.currentTarget;
+				void turnPushOff()
+					.catch(() => {})
+					.then(() => form.submit());
+			}}
+		>
+			<button type="submit" class="secondary">
+				Sign out
+			</button>
+		</form>
 	);
 }

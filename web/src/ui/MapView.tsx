@@ -1,3 +1,4 @@
+import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { pixelOf, placeAt, tilesAround, ZOOM, type Tile } from "../model/map";
 import type { Position } from "../model/types";
@@ -35,26 +36,8 @@ export function MapView({
 	onMove?: (centre: Position) => void;
 }) {
 	const frame = useRef<HTMLDivElement>(null);
-	const [box, setBox] = useState({ width: 0, height: 0 });
+	const box = useSize(frame);
 	const [zoom, setZoom] = useState(start);
-	const drag = useRef<{
-		id: number;
-		x: number;
-		y: number;
-		from: Position;
-		far: boolean;
-	}>(undefined);
-
-	useLayoutEffect(() => {
-		const measure = () => {
-			const { clientWidth: width, clientHeight: height } = frame.current!;
-			setBox({ width, height });
-		};
-		measure();
-		const watcher = new ResizeObserver(measure);
-		watcher.observe(frame.current!);
-		return () => watcher.disconnect();
-	}, []);
 
 	const middle = pixelOf(centre, zoom);
 	const placed = (at: Position) => {
@@ -62,39 +45,7 @@ export function MapView({
 		return { left: `${x - middle.x}px`, top: `${y - middle.y}px` };
 	};
 
-	const onDown = (event: PointerEvent) => {
-		if (!onMove || drag.current || event.button !== 0) return;
-		if ((event.target as Element).closest("button, details")) return;
-		frame.current!.setPointerCapture(event.pointerId);
-		drag.current = {
-			id: event.pointerId,
-			x: event.clientX,
-			y: event.clientY,
-			from: centre,
-			far: false,
-		};
-	};
-	const onDrag = (event: PointerEvent) => {
-		const held = drag.current;
-		if (held?.id !== event.pointerId) return;
-		const by = { x: held.x - event.clientX, y: held.y - event.clientY };
-		held.far ||= Math.hypot(by.x, by.y) >= TAP;
-		if (held.far) onMove?.(placeAt(held.from, zoom, by));
-	};
-	const onUp = (event: PointerEvent) => {
-		const held = drag.current;
-		if (held?.id !== event.pointerId) return;
-		drag.current = undefined;
-		if (held.far || event.type !== "pointerup") return;
-		// A tap brings that place to the middle.
-		const { left, top } = frame.current!.getBoundingClientRect();
-		onMove?.(
-			placeAt(centre, zoom, {
-				x: event.clientX - left - box.width / 2,
-				y: event.clientY - top - box.height / 2,
-			}),
-		);
-	};
+	const drag = useMapDrag(frame, centre, zoom, box, onMove);
 
 	return (
 		<div
@@ -105,10 +56,7 @@ export function MapView({
 				role: "group",
 				"aria-label": "Map: the arrow keys move it under the pin",
 			})}
-			onPointerDown={onDown}
-			onPointerMove={onDrag}
-			onPointerUp={onUp}
-			onPointerCancel={onUp}
+			{...drag}
 			onKeyDown={(event) => {
 				const by = ARROWS[event.key];
 				if (!onMove || !by) return;
@@ -130,37 +78,134 @@ export function MapView({
 					</span>
 				))}
 			</div>
-			<div class="map-zoom">
-				<button
-					type="button"
-					aria-label="Zoom the map in"
-					disabled={zoom === ZOOM.max}
-					onClick={() => setZoom(zoom + 1)}
-				>
-					<PlusIcon size={20} />
-				</button>
-				<button
-					type="button"
-					aria-label="Zoom the map out"
-					disabled={zoom === ZOOM.min}
-					onClick={() => setZoom(zoom - 1)}
-				>
-					<MinusIcon size={20} />
-				</button>
-			</div>
-			<details class="map-credit">
-				<summary aria-label="About this map">
-					<InfoIcon size={18} />
-				</summary>
-				<a
-					href="https://www.openstreetmap.org/copyright"
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					© OpenStreetMap contributors
-				</a>
-			</details>
+			<MapZoom zoom={zoom} onZoom={setZoom} />
+			<MapCredit />
 		</div>
+	);
+}
+
+interface Size {
+	width: number;
+	height: number;
+}
+
+/** How big an element is now, whatever resizes it. */
+function useSize(element: RefObject<HTMLElement | null>): Size {
+	const [size, setSize] = useState<Size>({ width: 0, height: 0 });
+	useLayoutEffect(() => {
+		const measure = () => {
+			const { clientWidth: width, clientHeight: height } =
+				element.current!;
+			setSize({ width, height });
+		};
+		measure();
+		const watcher = new ResizeObserver(measure);
+		watcher.observe(element.current!);
+		return () => watcher.disconnect();
+	}, []);
+	return size;
+}
+
+/** A finger drags the map; a tap brings that place to the middle. Nothing without `onMove`. */
+function useMapDrag(
+	frame: RefObject<HTMLElement | null>,
+	centre: Position,
+	zoom: number,
+	box: Size,
+	onMove?: (centre: Position) => void,
+) {
+	const drag = useRef<{
+		id: number;
+		x: number;
+		y: number;
+		from: Position;
+		far: boolean;
+	}>(undefined);
+
+	const onPointerDown = (event: PointerEvent) => {
+		if (!onMove || drag.current || event.button !== 0) return;
+		if ((event.target as Element).closest("button, details")) return;
+		frame.current!.setPointerCapture(event.pointerId);
+		drag.current = {
+			id: event.pointerId,
+			x: event.clientX,
+			y: event.clientY,
+			from: centre,
+			far: false,
+		};
+	};
+	const onPointerMove = (event: PointerEvent) => {
+		const held = drag.current;
+		if (held?.id !== event.pointerId) return;
+		const by = { x: held.x - event.clientX, y: held.y - event.clientY };
+		held.far ||= Math.hypot(by.x, by.y) >= TAP;
+		if (held.far) onMove?.(placeAt(held.from, zoom, by));
+	};
+	const onPointerUp = (event: PointerEvent) => {
+		const held = drag.current;
+		if (held?.id !== event.pointerId) return;
+		drag.current = undefined;
+		if (held.far || event.type !== "pointerup") return;
+		const { left, top } = frame.current!.getBoundingClientRect();
+		onMove?.(
+			placeAt(centre, zoom, {
+				x: event.clientX - left - box.width / 2,
+				y: event.clientY - top - box.height / 2,
+			}),
+		);
+	};
+
+	return {
+		onPointerDown,
+		onPointerMove,
+		onPointerUp,
+		onPointerCancel: onPointerUp,
+	};
+}
+
+function MapZoom({
+	zoom,
+	onZoom,
+}: {
+	zoom: number;
+	onZoom: (zoom: number) => void;
+}) {
+	return (
+		<div class="map-zoom">
+			<button
+				type="button"
+				aria-label="Zoom the map in"
+				disabled={zoom === ZOOM.max}
+				onClick={() => onZoom(zoom + 1)}
+			>
+				<PlusIcon size={20} />
+			</button>
+			<button
+				type="button"
+				aria-label="Zoom the map out"
+				disabled={zoom === ZOOM.min}
+				onClick={() => onZoom(zoom - 1)}
+			>
+				<MinusIcon size={20} />
+			</button>
+		</div>
+	);
+}
+
+function MapCredit() {
+	return (
+		<details class="map-credit">
+			<summary aria-label="About this map">
+				<InfoIcon size={18} />
+			</summary>
+			<a
+				href="https://www.openstreetmap.org/copyright"
+				target="_blank"
+				rel="noopener noreferrer"
+			>
+				© OpenStreetMap contributors
+			</a>
+		</details>
 	);
 }
 
