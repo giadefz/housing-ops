@@ -12,6 +12,9 @@ import type {
 } from "./dwelling.js";
 import type { Market, Price } from "./offer.js";
 
+/** How many pictures of an offer are kept. */
+const MOST_IMAGES = 20;
+
 /** What provider output must validate against before normalization. */
 export const ListingSchema = z.object({
 	listing_id: z.string().min(1),
@@ -99,11 +102,17 @@ function readOffer(listing: Listing, fetchedAt: string): NewOffer {
 		url: listing.url,
 		market: listing.market,
 		price: listing.price,
-		images: listing.images ?? [],
+		images: keptImages(listing.images ?? []),
 		description: listing.description ?? "",
 		postedAt: listing.posted_at,
 		fetchedAt,
 	};
+}
+
+/** The first ones and always the last, which is most often the floor plan. */
+function keptImages(images: string[]): string[] {
+	if (images.length <= MOST_IMAGES) return images;
+	return [...images.slice(0, MOST_IMAGES - 1), ...images.slice(-1)];
 }
 
 function readAttributes(

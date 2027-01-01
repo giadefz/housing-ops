@@ -108,6 +108,11 @@ Illustrative, not shipped: Daft via `daftlistings` needs its empty
 `User-Agent`/`Origin`/`Referer` patched and prints progress to **stdout**, so a
 wrapper must patch headers and send its logs to stderr.
 
+**Images.** Send every picture of the listing, in the order of the site: the core
+keeps 20, the first 19 and the last one, which is most often the floor plan. A
+provider that cuts the list itself loses it. Some search results carry only the
+first few pictures; the full list is then on the page of the listing.
+
 **Module adapter.** TypeScript in `providers.local/`, obeying the same port in
 code, for npm libraries or plain HTTP.
 

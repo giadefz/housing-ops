@@ -33,6 +33,21 @@ describe("normalizeListing", () => {
 		expect(offer.price.amount).toBe(2200);
 		expect(offer.fetchedAt).toBe("2026-10-04T00:00:00.000Z");
 	});
+	it("keeps 20 images, and the last one is always among them", () => {
+		const sent = (count: number) =>
+			normalizeListing({
+				listing: {
+					...(rawListing() as object),
+					images: Array.from({ length: count }, (_, i) => `${i + 1}`),
+				},
+				pack: irelandPack,
+				fetchedAt: "now",
+			}).offer.images;
+		expect(sent(20)).toHaveLength(20);
+		const kept = sent(34);
+		expect(kept).toHaveLength(20);
+		expect(kept.slice(-2)).toEqual(["19", "34"]);
+	});
 	it("rejects listings without an identity", () => {
 		const raw = rawListing() as Record<string, unknown>;
 		delete raw["listing_id"];
