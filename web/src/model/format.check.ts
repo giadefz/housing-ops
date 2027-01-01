@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { perM2OfArea, safeUrl } from "./format";
+import { dateLabel, factsOf, perM2OfArea, safeUrl } from "./format";
 import type { Home } from "./types";
 
 it.each<[string, string, boolean]>([
@@ -33,3 +33,16 @@ it.each<["low" | "usual" | "high", number, string]>([
 		expect(perM2OfArea(home)).toBe(text);
 	},
 );
+
+it("shows the Daft listing date and calls the first fetch first fetched", () => {
+	const home = {
+		price: { amount: 400000, currency: "EUR", period: "once" },
+		postedAt: "2026-12-29T17:18:07.312Z",
+		firstSeen: "2027-01-01T15:30:27.443Z",
+		lastSeen: "2027-01-01T19:31:19.633Z",
+	} as Home;
+	const facts = factsOf(home);
+	expect(facts).toContainEqual(["Listed", dateLabel(home.postedAt!)]);
+	expect(facts).toContainEqual(["First fetched", dateLabel(home.firstSeen!)]);
+	expect(facts.some(([name]) => name === "First seen")).toBe(false);
+});

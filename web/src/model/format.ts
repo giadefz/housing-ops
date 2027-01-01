@@ -161,7 +161,7 @@ export function factsOf(home: Home): [name: string, value: string][] {
 		["Floors in the building", home.floorsTotal],
 		["Built", home.yearBuilt],
 		["Listed", home.postedAt && dateLabel(home.postedAt)],
-		["First seen", home.firstSeen && dateLabel(home.firstSeen)],
+		["First fetched", home.firstSeen && dateLabel(home.firstSeen)],
 		["Last checked", home.lastSeen && dateLabel(home.lastSeen)],
 		["Listing", home.listingId && `${home.provider} ${home.listingId}`],
 	];
