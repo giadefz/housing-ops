@@ -5,6 +5,13 @@ import {
 	fillFeed,
 	getFeedStatus,
 } from "../../core/services/feed.service.js";
+import {
+	areaMedians,
+	compareWithArea,
+	type AreaMedians,
+} from "../../core/domain/area-price.js";
+import type { CountryPack } from "../../core/domain/country-pack.js";
+import type { OfferStorePort } from "../../core/ports/store.port.js";
 import { listMatches } from "../../core/services/match.service.js";
 import { getOffer } from "../../core/services/offer.service.js";
 import { listQueue } from "../../core/services/queue.service.js";
@@ -14,10 +21,22 @@ import type { Wiring } from "../types.js";
 /** Offer reads, the member's feed, and their matches. */
 export function offersModule(wiring: Wiring): OffersPort {
 	const { root, storeFactory, events, filters, runtime, pack } = wiring;
+	const medians = keptMedians(pack);
 	return {
 		getOffer: (input) =>
 			withStore(storeFactory, root, (store) =>
-				getOffer(store, input.memberId, input.offerId),
+				getOffer(store, input.memberId, input.offerId).then(
+					async (detail) => {
+						const areaPrice = compareWithArea(
+							{ ...detail.offer, ...detail.dwelling },
+							await medians(store),
+							pack,
+						);
+						return areaPrice === undefined
+							? detail
+							: { ...detail, areaPrice };
+					},
+				),
 			),
 		listQueue: (input) =>
 			withStore(storeFactory, root, (store) =>
@@ -53,5 +72,22 @@ export function offersModule(wiring: Wiring): OffersPort {
 			withStore(storeFactory, root, (store) =>
 				emptyFeed({ store, memberId: input.memberId }),
 			),
+	};
+}
+
+/** Reading every home for each one that is opened would be a waste: areas move slowly. */
+const MEDIANS_KEPT_MS = 10 * 60 * 1000;
+
+function keptMedians(
+	pack: CountryPack,
+): (store: OfferStorePort) => Promise<AreaMedians> {
+	let kept: { until: number; medians: AreaMedians } | undefined;
+	return async (store) => {
+		if (kept === undefined || kept.until < Date.now())
+			kept = {
+				medians: areaMedians(await store.listPricedHomes(), pack),
+				until: Date.now() + MEDIANS_KEPT_MS,
+			};
+		return kept.medians;
 	};
 }

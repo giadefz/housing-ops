@@ -545,3 +545,12 @@
 .note b {
 	text-transform: capitalize;
 }
+
+/* Against the usual price of the area: dear or cheap. The arrow says it without the colour. */
+.per-m2.high {
+	color: #b3202c;
+}
+
+.per-m2.low {
+	color: #17713f;
+}

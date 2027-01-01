@@ -313,6 +313,20 @@ describePostgres("postgres store", () => {
 		);
 	});
 
+	it("lists the homes whose size is known, for the prices of an area", async () => {
+		await seedOffer(store);
+		expect(await store.listPricedHomes()).toEqual([
+			{
+				dwellingId: "dw-1",
+				market: "rent",
+				price: offerFixture().price,
+				size: dwellingFixture().size,
+				address: dwellingFixture().address,
+				attributes: dwellingFixture().attributes,
+			},
+		]);
+	});
+
 	it("matches an offer only while two members like it", async () => {
 		await seedOffer(store);
 		await seedOffer(store, "offer-2");

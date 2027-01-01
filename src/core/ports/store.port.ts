@@ -1,3 +1,4 @@
+import type { PricedHome } from "../domain/area-price.js";
 import type { Analysis, Interaction } from "../domain/analysis.js";
 import type {
 	Decision,
@@ -232,6 +233,8 @@ export interface OfferStorePort {
 	listQueue(memberId: string, query: QueueViewQuery): Promise<OfferSummary[]>;
 	countQueue(memberId: string, view: QueueView): Promise<number>;
 	listMatches(memberId: string): Promise<MatchedOffer[]>;
+	/** Every home with a known size, once per listing, the last read at the end. */
+	listPricedHomes(): Promise<PricedHome[]>;
 	loadDigest(memberId: string): Promise<DigestData>;
 	listStoredOffers(limit: number): Promise<StoredOfferDetail[]>;
 	startRun(provider: string): Promise<string>;

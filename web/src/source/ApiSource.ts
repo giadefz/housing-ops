@@ -1,4 +1,5 @@
 import type {
+	AreaPrice,
 	Check,
 	Choice,
 	Deck,
@@ -46,6 +47,7 @@ interface ApiOfferDetail {
 		floor?: number;
 		attributes: Record<string, unknown>;
 	};
+	areaPrice?: AreaPrice;
 	decision?: { marketStatus?: string; userStatus: string };
 	verdicts?: {
 		filterId: string;
@@ -326,6 +328,7 @@ function toDeckCard(detail: ApiOfferDetail): DeckCard {
 		locality,
 		layout: dwelling.layout,
 		sizeM2,
+		areaPrice: detail.areaPrice,
 		rooms: dwelling.rooms?.bedrooms,
 		bathrooms: dwelling.rooms?.bathrooms,
 		floor: dwelling.floor,

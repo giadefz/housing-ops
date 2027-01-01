@@ -63,6 +63,9 @@ There is no chat: housing-ops has no messages.
   the photo turns it and one in the middle zooms it (`wide.css`).
 - The Eircode of a home, when the listing has one, is a button that copies it
   (`src/model/eircode.ts`).
+- The price per m² has a red arrow up or a green arrow down when it is more than 10%
+  away from the usual one of its area, which the details show too. The backend
+  works it out (`src/core/domain/area-price.ts`).
 - An open home shows every fact the API has: price moves, the checks against the
   profile and the agent's notes too (`src/ui/HomeDetails.tsx`). A photo
   goes full screen, with pinch, wheel, double tap or buttons to zoom

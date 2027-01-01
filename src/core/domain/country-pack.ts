@@ -8,6 +8,8 @@ export interface CountryPack {
 	defaultCurrency: string;
 	defaultSizeUnit: SizeUnit;
 	addressKey(address: Address, attributes: Attributes): string;
+	/** The area prices are compared in, when it is finer than the locality. */
+	area?(address: Address, attributes: Attributes): string | undefined;
 	mapLayout(providerTerm: string): LayoutType;
 	defaultProviders: string[];
 }

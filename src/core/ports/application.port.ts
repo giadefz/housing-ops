@@ -1,3 +1,4 @@
+import type { AreaPrice } from "../domain/area-price.js";
 import type { Analysis, Interaction } from "../domain/analysis.js";
 import type { Decision, UserStatus } from "../domain/decision.js";
 import type { Dwelling } from "../domain/dwelling.js";
@@ -49,6 +50,8 @@ export interface OfferDetail {
 	analyses: Analysis[];
 	interactions: Interaction[];
 	verdicts: Verdict[];
+	/** Its price per square meter against its area, when both are known. */
+	areaPrice?: AreaPrice;
 }
 
 /** A request scoped to one member. */

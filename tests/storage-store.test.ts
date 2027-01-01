@@ -7,6 +7,7 @@ import type { Dwelling } from "../src/core/domain/dwelling.js";
 import type { Offer } from "../src/core/domain/offer.js";
 import {
 	closeStore,
+	createSqliteStore,
 	openStore,
 } from "../src/adapters/secondary/storage/sqlite/store.js";
 import {
@@ -72,6 +73,22 @@ function offerFixture(): Offer {
 }
 
 describe("dwellings", () => {
+	it("lists the homes whose size is known, for the prices of an area", async () => {
+		const store = createSqliteStore(testDatabase());
+		await store.saveDwelling(dwellingFixture());
+		await store.saveOffer(offerFixture());
+		expect(await store.listPricedHomes()).toEqual([
+			{
+				dwellingId: "dw-1",
+				market: "rent",
+				price: offerFixture().price,
+				size: dwellingFixture().size,
+				address: dwellingFixture().address,
+				attributes: dwellingFixture().attributes,
+			},
+		]);
+	});
+
 	it("round-trips a dwelling by address key", async () => {
 		const database = testDatabase();
 		await saveDwelling(database, dwellingFixture());

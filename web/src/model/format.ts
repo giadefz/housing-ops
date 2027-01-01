@@ -89,10 +89,25 @@ export function dateLabel(iso: string): string {
 	);
 }
 
+const perM2Label = ({ price }: Home, perM2: number): string =>
+	`${priceLabel({ ...price, amount: Math.round(perM2), period: "once" })}/m²`;
+
 function pricePerM2(home: Home): string | undefined {
 	if (!home.sizeM2) return undefined;
-	const amount = Math.round(home.price.amount / home.sizeM2);
-	return `${priceLabel({ ...home.price, amount, period: "once" })}/m²`;
+	return perM2Label(
+		home,
+		home.areaPrice?.perM2 ?? home.price.amount / home.sizeM2,
+	);
+}
+
+/** "€5,000/m² ↑ 25%": the arrow only when it is not the usual price of the area. */
+export function perM2OfArea(home: Home): string | undefined {
+	const label = pricePerM2(home);
+	const { areaPrice } = home;
+	if (!label || !areaPrice || areaPrice.level === "usual") return label;
+	const { perM2, areaPerM2, level } = areaPrice;
+	const by = Math.round(Math.abs(perM2 / areaPerM2 - 1) * 100);
+	return `${label} ${level === "high" ? "↑" : "↓"} ${by}%`;
 }
 
 /** "Down €10,000", or nothing when the price has never moved. */
@@ -118,7 +133,6 @@ export function chipsOf(home: Home): string[] {
 		home.rooms ? counted(home.rooms, "bed") : undefined,
 		home.bathrooms ? counted(home.bathrooms, "bath") : undefined,
 		home.sizeM2 ? `${home.sizeM2} m²` : undefined,
-		pricePerM2(home),
 		home.energyClass && `BER ${home.energyClass}`,
 		home.floor === undefined ? undefined : floorLabel(home.floor),
 		home.yearBuilt && `Built ${home.yearBuilt}`,
@@ -131,7 +145,12 @@ export function factsOf(home: Home): [name: string, value: string][] {
 	const facts: [string, string | number | undefined][] = [
 		["Type", kindOf(home)],
 		["Size", home.sizeM2 ? `${home.sizeM2} m²` : "not listed"],
-		["Price per m²", pricePerM2(home)],
+		["Price per m²", perM2OfArea(home)],
+		[
+			`Typical in ${home.areaPrice?.area}`,
+			home.areaPrice &&
+				`${perM2Label(home, home.areaPrice.areaPerM2)} (${home.areaPrice.homes} homes)`,
+		],
 		["Bedrooms", home.rooms ?? "not listed"],
 		["Bathrooms", home.bathrooms ?? "not listed"],
 		["Energy rating (BER)", home.energyClass ?? "not listed"],

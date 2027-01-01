@@ -39,6 +39,16 @@ export interface Place extends Position {
 	name?: string;
 }
 
+export interface AreaPrice {
+	area: string;
+	perM2: number;
+	/** The median of the area. */
+	areaPerM2: number;
+	/** How many homes it comes from. */
+	homes: number;
+	level: "low" | "usual" | "high";
+}
+
 /** A listing as the app shows it. Unknown facts are absent, never zero. */
 export interface Home {
 	id: string;
@@ -52,6 +62,8 @@ export interface Home {
 	area?: string;
 	layout: Layout;
 	sizeM2?: number;
+	/** Its price per m² against the homes of its area, when there are enough of them. */
+	areaPrice?: AreaPrice;
 	rooms?: number;
 	bathrooms?: number;
 	floor?: number;

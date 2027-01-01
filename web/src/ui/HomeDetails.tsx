@@ -77,7 +77,15 @@ export function HomeDetails({
 				{factsOf(home).map(([name, value]) => (
 					<div key={name}>
 						<dt>{name}</dt>
-						<dd>{value}</dd>
+						<dd
+							class={
+								name === "Price per m²"
+									? `per-m2 ${home.areaPrice?.level ?? ""}`
+									: undefined
+							}
+						>
+							{value}
+						</dd>
 					</div>
 				))}
 			</dl>

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
 	chipsOf,
 	marketLabel,
+	perM2OfArea,
 	placeLabel,
 	priceLabel,
 	titleOf,
@@ -54,6 +55,7 @@ export function HomeCard({
 	const title = titleOf(home);
 	// Only the home being looked at asks for its road.
 	const { km, bike } = useTrip(home.position, role === "top");
+	const perM2 = perM2OfArea(home);
 	const chips = [
 		...(km === undefined ? [] : [`${kmLabel(km)} away`]),
 		...(bike ? [bikeLabel(bike)] : []),
@@ -132,6 +134,13 @@ export function HomeCard({
 						</p>
 						<h2>{title}</h2>
 						<ul class="chips">
+							{perM2 && (
+								<li
+									class={`per-m2 ${home.areaPrice?.level ?? ""}`}
+								>
+									{perM2}
+								</li>
+							)}
 							{chips.map((chip) => (
 								<li key={chip}>{chip}</li>
 							))}

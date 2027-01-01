@@ -49,6 +49,20 @@ function normalizeIrishAddress(
 	return `${street}|${code}`;
 }
 
+/** The postal district of a Dublin home, "Dublin 8" or "Dublin 6W". Elsewhere the locality will do. */
+function dublinDistrict(
+	address: Address,
+	attributes: Record<string, unknown>,
+): string | undefined {
+	const eircode = attributes["eircode"];
+	const district =
+		(typeof eircode === "string"
+			? /^\s*D(\d{2}|6W)/i.exec(eircode)
+			: null) ?? /\bDublin\s*(\d{1,2}|6W)\b/i.exec(address.freeText);
+	if (district?.[1] === undefined) return undefined;
+	return `Dublin ${district[1].toUpperCase().replace(/^0/, "")}`;
+}
+
 function mapIrishLayout(providerTerm: string): LayoutType {
 	return irishLayouts[providerTerm.toLowerCase().trim()] ?? "other";
 }
@@ -60,6 +74,7 @@ export const irelandPack: CountryPack = {
 	defaultCurrency: "EUR",
 	defaultSizeUnit: "m2",
 	addressKey: normalizeIrishAddress,
+	area: dublinDistrict,
 	mapLayout: mapIrishLayout,
 	defaultProviders: ["daft", "myhome", "rentie"],
 };
