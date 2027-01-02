@@ -360,6 +360,29 @@
 	gap: 10px;
 }
 
+.offer-action {
+	display: grid;
+}
+
+.offer-action p {
+	margin-top: 6px;
+	color: var(--muted);
+	font-size: 13px;
+	text-align: center;
+}
+
+.offer-action [role="status"] {
+	color: inherit;
+}
+
+.offer-action [role="status"]:empty {
+	margin: 0;
+}
+
+.offer-action [role="alert"] {
+	color: var(--rose);
+}
+
 .map-frame {
 	position: relative;
 	height: 240px;

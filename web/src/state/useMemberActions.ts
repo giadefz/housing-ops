@@ -2,6 +2,7 @@ import { useCallback } from "preact/hooks";
 import { play } from "../fx/play";
 import { titleOf } from "../model/format";
 import type { DeckCard, Place, ProfileDraft } from "../model/types";
+import type { UiExtension } from "../model/uiExtension";
 import type { HomeSource } from "../source/HomeSource";
 import type { Feed } from "./useFeed";
 import type { Notices } from "./useNotices";
@@ -10,9 +11,9 @@ import type { OpenHome } from "./useOpenHome";
 /** What a member asks the server for, besides voting. */
 export function useMemberActions(
 	source: HomeSource,
-	{ refresh, setDigest, profileMade }: Feed,
+	{ refresh, keep, setDigest, profileMade }: Feed,
 	{ say }: Notices,
-	{ viewingAsked }: OpenHome,
+	{ viewingAsked, update }: OpenHome,
 ) {
 	const requestViewing = useCallback(
 		async (card: DeckCard) => {
@@ -23,6 +24,20 @@ export function useMemberActions(
 			void refresh();
 		},
 		[source, refresh],
+	);
+
+	const runUiAction = useCallback(
+		async (card: DeckCard, extension: UiExtension) => {
+			const { id } = card.home;
+			// An agent may turn the home down: it must not vanish while it is being read.
+			keep(card);
+			await source.runUiAction(id, extension);
+			const now = await source.home(id).catch(() => card);
+			keep(now);
+			update(now);
+			void refresh();
+		},
+		[source, refresh, keep, update],
 	);
 
 	const scan = useCallback(async () => {
@@ -53,5 +68,5 @@ export function useMemberActions(
 		[source, refresh],
 	);
 
-	return { requestViewing, scan, createProfile, setPlace };
+	return { requestViewing, runUiAction, scan, createProfile, setPlace };
 }

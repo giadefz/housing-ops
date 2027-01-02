@@ -6,6 +6,7 @@ import type {
 	Note,
 	OfferSummary,
 } from "../model/types";
+import type { UiExtension } from "../model/uiExtension";
 
 export interface ApiOfferDetail {
 	offer: {
@@ -66,6 +67,10 @@ export interface ApiFeedStatus {
 	total: number;
 	unjudged: number;
 	judged: number;
+}
+
+export interface ApiUiExtensions {
+	extensions: UiExtension[];
 }
 
 export interface Problem {

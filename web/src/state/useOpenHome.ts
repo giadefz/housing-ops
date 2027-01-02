@@ -8,6 +8,8 @@ export interface OpenHome {
 	close: () => void;
 	/** Marks the open home as one I asked to visit. */
 	viewingAsked: (card: DeckCard) => void;
+	/** The open home as it is now, if it is still that one. */
+	update: (card: DeckCard) => void;
 	/** The photo on show takes the whole screen. */
 	zoomed: boolean;
 	setZoomed: (zoomed: boolean) => void;
@@ -31,11 +33,16 @@ export function useOpenHome(): OpenHome {
 		setSheet((open) => open && { ...card, viewingRequested: true });
 	}, []);
 
+	const update = useCallback((card: DeckCard) => {
+		setSheet((open) => (open?.home.id === card.home.id ? card : open));
+	}, []);
+
 	return {
 		sheet,
 		open: setSheet,
 		close,
 		viewingAsked,
+		update,
 		zoomed,
 		setZoomed,
 		photoAt: (id) => (photo.id === id ? photo.at : 0),

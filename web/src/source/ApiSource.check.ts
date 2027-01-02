@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { DeckCard } from "../model/types";
+import type { UiExtension } from "../model/uiExtension";
 import { ApiSource } from "./ApiSource";
 import { ProfileMissingError } from "./HomeSource";
 
@@ -394,5 +395,75 @@ describe("ApiSource", () => {
 				}),
 			},
 		]);
+	});
+
+	describe("buttons of the instance", () => {
+		const extension: UiExtension = {
+			id: "ask",
+			slot: "offer-actions",
+			label: "Ask",
+			action: { method: "POST", path: "/me/offers/:offerId/ask" },
+		};
+		const listed = (body: unknown, status?: number) => {
+			mockFetch(() => ({ status, body }));
+			return new ApiSource().uiExtensions();
+		};
+		const answer = (data: unknown) => ({ ok: true, version: 2, data });
+
+		it("are the ones the server lists, and that this app can run", async () => {
+			const elsewhere = (path: string) => ({
+				...extension,
+				action: { ...extension.action, path },
+			});
+			const extensions = [
+				extension,
+				{ ...extension, slot: "profile" },
+				elsewhere("//example.invalid/x"),
+				elsewhere("https://example.invalid/x"),
+			];
+			expect(await listed(answer({ extensions }))).toEqual([extension]);
+		});
+
+		it("are none when the server lists none or has no answer", async () => {
+			expect(await listed(answer({ extensions: [] }))).toEqual([]);
+			expect(await listed({ detail: "No such route" }, 404)).toEqual([]);
+			expect(await listed(null)).toEqual([]);
+		});
+
+		it("send their request for the home, and have it read again", async () => {
+			const calls = mockFetch((call) => ({
+				body: answer(
+					call.method === "GET" ? offerDetail("a/b $&") : {},
+				),
+			}));
+			const source = new ApiSource();
+			let told = 0;
+			source.subscribe(() => told++);
+			await source.home("a/b $&");
+			await source.runUiAction("a/b $&", extension);
+			await source.runUiAction("a/b $&", {
+				...extension,
+				action: { ...extension.action, body: { force: true } },
+			});
+			await source.home("a/b $&");
+			const offer = "/me/offers/a%2Fb%20%24%26";
+			expect(calls).toEqual([
+				{ url: offer, method: "GET", body: undefined },
+				{ url: `${offer}/ask`, method: "POST", body: "{}" },
+				{ url: `${offer}/ask`, method: "POST", body: '{"force":true}' },
+				{ url: offer, method: "GET", body: undefined },
+			]);
+			expect(told).toBe(2);
+		});
+
+		it("say what the server says when it refuses", async () => {
+			mockFetch(() => ({
+				status: 429,
+				body: { code: "AGENT_RATE_LIMITED", detail: "Try later" },
+			}));
+			await expect(
+				new ApiSource().runUiAction("o1", extension),
+			).rejects.toThrow("Try later");
+		});
 	});
 });

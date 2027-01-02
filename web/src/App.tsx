@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import type { DeckCard } from "./model/types";
 import { DetailsSheet } from "./screens/DetailsSheet";
 import { Explore } from "./screens/Explore";
@@ -15,7 +15,9 @@ import { useLiked } from "./state/useLiked";
 import { useMemberActions } from "./state/useMemberActions";
 import { useNotices } from "./state/useNotices";
 import { useOpenHome } from "./state/useOpenHome";
+import { useUiExtensions } from "./state/useUiExtensions";
 import { useVotes } from "./state/useVotes";
+import { OfferActionsContext } from "./ui/OfferActions";
 import { PhotoViewer } from "./ui/PhotoViewer";
 import { useBackLayers } from "./ui/useBackLayers";
 import { useKeptFocus } from "./ui/useKeptFocus";
@@ -38,6 +40,12 @@ export function App({ source }: { source: HomeSource }) {
 	const liked = useLiked(source, tab === "likes", feed.digest);
 	const votes = useVotes(source, feed, notices, reducedMotion);
 	const member = useMemberActions(source, feed, notices, home);
+
+	const extensions = useUiExtensions(source);
+	const offerActions = useMemo(
+		() => ({ extensions, run: member.runUiAction }),
+		[extensions, member.runUiAction],
+	);
 
 	const { deck, digest } = feed;
 	const { sheet, zoomed, setZoomed, photoAt, showPhoto } = home;
@@ -88,92 +96,100 @@ export function App({ source }: { source: HomeSource }) {
 
 	return (
 		<PlaceContext.Provider value={digest.profile.place ?? undefined}>
-			<div class="app">
-				<div class="shell" inert={modal}>
-					{header}
-					{tab === "explore" && (
-						<Explore
-							deck={deck}
-							votes={votes}
-							blocked={modal}
-							photoAt={photoAt}
-							onPhoto={showPhoto}
+			<OfferActionsContext.Provider value={offerActions}>
+				<div class="app">
+					<div class="shell" inert={modal}>
+						{header}
+						{tab === "explore" && (
+							<Explore
+								deck={deck}
+								votes={votes}
+								blocked={modal}
+								photoAt={photoAt}
+								onPhoto={showPhoto}
+								onZoom={() => setZoomed(true)}
+								wide={wide}
+								onRequestViewing={member.requestViewing}
+								onDragging={setDragging}
+								onRefresh={refresh}
+								onScan={member.scan}
+							/>
+						)}
+						{tab === "likes" && (
+							<Likes
+								cards={liked}
+								onOpen={home.open}
+								onExplore={explore}
+							/>
+						)}
+						{tab === "matches" && (
+							<Matches
+								matches={matches}
+								onOpen={(match) => home.open(match.card)}
+								onExplore={explore}
+							/>
+						)}
+						{tab === "profile" && (
+							<Profile
+								digest={digest}
+								near={
+									deck.cards.find(({ home }) => home.position)
+										?.home.position
+								}
+								onPlace={member.setPlace}
+								onScan={member.scan}
+							/>
+						)}
+						<NavBar
+							tab={tab}
+							matches={matches.length}
+							onTab={setTab}
+						/>
+					</div>
+					{sheet && (
+						<DetailsSheet
+							card={match?.card ?? sheet}
+							match={match}
+							at={photoAt(sheet.home.id)}
+							onAt={(at) => showPhoto(sheet.home.id, at)}
+							covered={zoomed}
 							onZoom={() => setZoomed(true)}
-							wide={wide}
-							onRequestViewing={member.requestViewing}
-							onDragging={setDragging}
-							onRefresh={refresh}
-							onScan={member.scan}
-						/>
-					)}
-					{tab === "likes" && (
-						<Likes
-							cards={liked}
-							onOpen={home.open}
-							onExplore={explore}
-						/>
-					)}
-					{tab === "matches" && (
-						<Matches
-							matches={matches}
-							onOpen={(match) => home.open(match.card)}
-							onExplore={explore}
-						/>
-					)}
-					{tab === "profile" && (
-						<Profile
-							digest={digest}
-							near={
-								deck.cards.find(({ home }) => home.position)
-									?.home.position
+							onClose={home.close}
+							onRequestViewing={() =>
+								member.requestViewing(sheet)
 							}
-							onPlace={member.setPlace}
-							onScan={member.scan}
+							onEnd={() => endMatch(sheet)}
 						/>
 					)}
-					<NavBar tab={tab} matches={matches.length} onTab={setTab} />
-				</div>
-				{sheet && (
-					<DetailsSheet
-						card={match?.card ?? sheet}
-						match={match}
-						at={photoAt(sheet.home.id)}
-						onAt={(at) => showPhoto(sheet.home.id, at)}
-						covered={zoomed}
-						onZoom={() => setZoomed(true)}
-						onClose={home.close}
-						onRequestViewing={() => member.requestViewing(sheet)}
-						onEnd={() => endMatch(sheet)}
-					/>
-				)}
-				{zoomed && looked && (
-					<PhotoViewer
-						photos={looked.photos}
-						at={photoAt(looked.id)}
-						onAt={(at) => showPhoto(looked.id, at)}
-						onClose={() => setZoomed(false)}
-					/>
-				)}
-				{fresh && (
-					<MatchScreen
-						match={fresh}
-						others={news.length - 1}
-						onOpen={() => {
-							celebrate();
-							home.open(fresh.card);
-						}}
-						onClose={celebrate}
-					/>
-				)}
-				{notices.toast && (
-					<p class="toast problem" aria-hidden="true">
-						{notices.toast}
+					{zoomed && looked && (
+						<PhotoViewer
+							photos={looked.photos}
+							at={photoAt(looked.id)}
+							onAt={(at) => showPhoto(looked.id, at)}
+							onClose={() => setZoomed(false)}
+						/>
+					)}
+					{fresh && (
+						<MatchScreen
+							match={fresh}
+							others={news.length - 1}
+							onOpen={() => {
+								celebrate();
+								home.open(fresh.card);
+							}}
+							onClose={celebrate}
+						/>
+					)}
+					{notices.toast && (
+						<p class="toast problem" aria-hidden="true">
+							{notices.toast}
+						</p>
+					)}
+					<p class="sr-only" role="status">
+						{notices.notice}
 					</p>
-				)}
-				<p class="sr-only" role="status">
-					{notices.notice}
-				</p>
-			</div>
+				</div>
+			</OfferActionsContext.Provider>
 		</PlaceContext.Provider>
 	);
 }

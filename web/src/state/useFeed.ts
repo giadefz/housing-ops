@@ -13,11 +13,13 @@ export interface Feed {
 	/** Reads deck and digest again. The card on top stays there. */
 	refresh: () => Promise<void>;
 	show: (next: Deck) => void;
+	/** The card on top stays there, as it is now, even if the server has no more to ask about it. */
+	keep: (card: DeckCard) => void;
 	/** The deck on the screen, for whoever cannot wait for the next drawing. */
 	shown: RefObject<Deck | undefined>;
 	/** Homes with a vote on its way: a stale deck must not bring them back. */
 	inFlight: RefObject<Set<string>>;
-	/** The card an undo brought back: it stays on top until it is voted again. */
+	/** A card an undo brought back, or `keep` holds: it stays on top until it is voted. */
 	undone: RefObject<DeckCard | undefined>;
 }
 
@@ -50,6 +52,11 @@ export function useFeed(source: HomeSource): Feed {
 		if (held > 0) cards.unshift(...cards.splice(held, 1));
 		else if (held < 0 && undone.current) cards.unshift(undone.current);
 		return { ...next, cards };
+	}, []);
+
+	const keep = useCallback((card: DeckCard) => {
+		if (shown.current?.cards[0]?.home.id === card.home.id)
+			undone.current = card;
 	}, []);
 
 	const refresh = useCallback(async () => {
@@ -95,6 +102,7 @@ export function useFeed(source: HomeSource): Feed {
 		profileMade,
 		refresh,
 		show,
+		keep,
 		shown,
 		inFlight,
 		undone,

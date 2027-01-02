@@ -15,6 +15,7 @@ import type { Check, DeckCard, Home, Match, Note } from "../model/types";
 import { EircodeButton } from "./EircodeButton";
 import { ExternalIcon } from "./Icons";
 import { MiniMap } from "./MiniMap";
+import { OfferActions } from "./OfferActions";
 import { TripLine } from "./TripLine";
 
 /** Everything there is to read about a home, and what can be done about it. */
@@ -105,6 +106,7 @@ export function HomeDetails({
 							: "Request viewing"}
 					</button>
 				)}
+				<OfferActions card={card} />
 				{onEnd && match && !match.closed && (
 					<button type="button" class="secondary" onClick={onEnd}>
 						Not for me any more

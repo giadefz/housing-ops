@@ -57,6 +57,10 @@ the API in `src/source/`. Read `skills/write-frontend/` before changing any of i
 - `/me/digest` powers the profile tab and the Likes tab (liked homes with their
   details); sign-out posts to `/auth/logout`.
 
+- The instance can add buttons to an open home: `/me/ui-extensions` lists them, with
+  their words and the request each one sends (`src/ui/OfferActions.tsx`). Nothing
+  about a single button is written in the app, and without that route none is shown.
+
 There is no chat: housing-ops has no messages.
 
 ## On screen

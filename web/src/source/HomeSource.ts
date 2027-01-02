@@ -8,6 +8,7 @@ import type {
 	ProfileDraft,
 	ScanResult,
 } from "../model/types";
+import type { UiExtension } from "../model/uiExtension";
 
 /** Thrown when the signed-in member has no profile yet. */
 export class ProfileMissingError extends Error {
@@ -36,6 +37,10 @@ export interface HomeSource {
 	setPlace(place: Place | null): Promise<void>;
 	/** Fetches new listings from the configured providers. */
 	scan(): Promise<ScanResult>;
+	/** The buttons the instance adds to the app. None when the server has no answer. */
+	uiExtensions(): Promise<UiExtension[]>;
+	/** Does what one of those buttons stands for, on a home. */
+	runUiAction(offerId: string, extension: UiExtension): Promise<void>;
 	/** Called when something changes that this app did not do itself. */
 	subscribe(listener: () => void): () => void;
 }

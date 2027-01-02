@@ -8,11 +8,17 @@ import type {
 	ProfileDraft,
 	ScanResult,
 } from "../model/types";
+import {
+	actionPath,
+	isKnownExtension,
+	type UiExtension,
+} from "../model/uiExtension";
 import type {
 	ApiFeedStatus,
 	ApiMatches,
 	ApiOfferDetail,
 	ApiQueueResult,
+	ApiUiExtensions,
 	Problem,
 } from "./api";
 import { ProfileMissingError, type HomeSource } from "./HomeSource";
@@ -156,6 +162,27 @@ export class ApiSource implements HomeSource {
 		});
 		this.notify();
 		return result;
+	}
+
+	async uiExtensions(): Promise<UiExtension[]> {
+		try {
+			const { extensions } =
+				await this.request<ApiUiExtensions>("/me/ui-extensions");
+			return extensions.filter(isKnownExtension);
+		} catch {
+			// The app is whole without them.
+			return [];
+		}
+	}
+
+	async runUiAction(offerId: string, extension: UiExtension): Promise<void> {
+		const { method, body = {} } = extension.action;
+		await this.request(actionPath(extension, offerId), {
+			method,
+			body: JSON.stringify(body),
+		});
+		this.homes.delete(offerId);
+		this.notify();
 	}
 
 	subscribe(listener: () => void): () => void {
