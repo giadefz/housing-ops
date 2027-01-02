@@ -168,7 +168,13 @@
 	position: relative;
 	flex: 1;
 	min-height: 0;
-	background: light-dark(#efe3da, #1d1f24);
+	background: #0e1524;
+}
+
+/* The whole photo, never cut to fill the card. */
+.photo .picture {
+	object-fit: contain;
+	object-position: center;
 }
 
 /* Which photo is on show: in the top bar, on the line of the name. */
