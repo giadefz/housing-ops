@@ -2,6 +2,8 @@ import type {
 	WorkspaceFiles,
 	WorkspaceReadRequest,
 } from "../adapters/secondary/workspace.js";
+import type { AgentPort } from "../core/ports/agent.port.js";
+import type { AgentLimits } from "../core/schemas/agent.js";
 import type { CountryPack } from "../core/domain/country-pack.js";
 import type { ClockPort } from "../core/ports/clock.port.js";
 import type { EventBus } from "../core/ports/event-bus.port.js";
@@ -19,6 +21,9 @@ export interface ApplicationDependencies {
 	clock: ClockPort;
 	pack: CountryPack;
 	warn: (message: string) => void;
+	/** Absent when no model is configured. */
+	agent?: AgentPort;
+	agentLimits?: AgentLimits;
 }
 
 /** What boot reads before wiring: the store snapshot plus the workspace files. */
@@ -33,6 +38,8 @@ export interface Wiring {
 	writeInstance: ApplicationDependencies["writeInstance"];
 	clock: ClockPort;
 	pack: CountryPack;
+	agent?: AgentPort;
+	agentLimits?: AgentLimits;
 	events: EventBus;
 	filters: Map<string, FilterPort>;
 	runtime: RuntimeConfig;

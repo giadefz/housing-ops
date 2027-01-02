@@ -1,3 +1,7 @@
+import {
+	agentFromEnv,
+	agentLimitsFromEnv,
+} from "./adapters/secondary/agent/openai-compatible.js";
 import { readInstance, writeInstance } from "./adapters/secondary/instance.js";
 import { storeFactory } from "./adapters/secondary/store-factory.js";
 import { systemClock } from "./adapters/secondary/system-clock.js";
@@ -20,6 +24,8 @@ export async function createApplication(
 		writeInstance,
 		clock: systemClock,
 		pack: irelandPack,
+		agent: agentFromEnv(process.env),
+		agentLimits: agentLimitsFromEnv(process.env),
 		warn: (message) =>
 			process.stderr.write(`housing-ops: warning: ${message}\n`),
 	});

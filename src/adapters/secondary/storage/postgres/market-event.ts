@@ -41,3 +41,14 @@ export async function recordMarketOutcome(
 		);
 	});
 }
+
+export async function hasMarketOutcome(
+	client: Client,
+	offerId: string,
+): Promise<boolean> {
+	const result = await client.query(
+		"SELECT 1 FROM market_events WHERE offer_id = $1 LIMIT 1",
+		[offerId],
+	);
+	return result.rows.length > 0;
+}

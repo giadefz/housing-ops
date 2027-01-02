@@ -1,3 +1,4 @@
+import { AnalyseInputSchema } from "../../../../core/schemas/agent.js";
 import { ProfileSchema } from "../../../../core/schemas/profile.js";
 import {
 	InteractionInputSchema,
@@ -146,6 +147,19 @@ export const memberRoutes: Route[] = [
 					memberId: requireActor(context).memberId,
 					offerId: offerIdOf(context.params),
 					verdict,
+				}),
+			),
+	},
+	{
+		method: "POST",
+		path: "/me/offers/:id/analyse",
+		access: "member",
+		handle: (context) =>
+			respond(AnalyseInputSchema, context.body ?? {}, ({ force }) =>
+				context.app.analyseOffer({
+					memberId: requireActor(context).memberId,
+					offerId: offerIdOf(context.params),
+					force,
 				}),
 			),
 	},

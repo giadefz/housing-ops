@@ -29,3 +29,13 @@ export class OfferNotFoundError extends AppError {
 		this.name = "OfferNotFoundError";
 	}
 }
+
+/** Thrown when a member asks about an offer their feed does not hold. */
+export class OfferNotInFeedError extends AppError {
+	readonly code = "OFFER_NOT_IN_FEED" as const;
+
+	constructor(offerId: string) {
+		super(`offer not in your feed: ${offerId}`);
+		this.name = "OfferNotInFeedError";
+	}
+}

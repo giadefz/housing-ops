@@ -44,7 +44,7 @@ import { listInvites, resolveMemberIdentity, saveInvite } from "./identity.js";
 import { listInteractions, recordInteraction } from "./interaction.js";
 import { listMembers } from "./member.js";
 import { readMemberProfile, writeMemberProfile } from "./member-profile.js";
-import { recordMarketOutcome } from "./market-event.js";
+import { hasMarketOutcome, recordMarketOutcome } from "./market-event.js";
 import { PRICED_HOMES_SQL, toPricedHome } from "../shared/priced-home-row.js";
 import { listMatches } from "./match.js";
 import { migrate } from "./migrate.js";
@@ -163,6 +163,8 @@ export function createSqliteStore(database: Database.Database): OfferStorePort {
 		},
 		recordMarketOutcome: async (command) =>
 			recordMarketOutcome(database, command),
+		hasMarketOutcome: async (offerId) =>
+			hasMarketOutcome(database, offerId),
 	});
 }
 

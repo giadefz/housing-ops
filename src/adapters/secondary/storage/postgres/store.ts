@@ -40,7 +40,7 @@ import {
 } from "./feed-cursor.js";
 import { listInvites, resolveMemberIdentity, saveInvite } from "./identity.js";
 import { listInteractions, recordInteraction } from "./interaction.js";
-import { recordMarketOutcome } from "./market-event.js";
+import { hasMarketOutcome, recordMarketOutcome } from "./market-event.js";
 import { PRICED_HOMES_SQL, toPricedHome } from "../shared/priced-home-row.js";
 import { listMatches } from "./match.js";
 import { listMembers } from "./member.js";
@@ -142,6 +142,7 @@ export function createPostgresStore(client: Client): OfferStorePort {
 			await recordDeadLetter(client, entry);
 		},
 		recordMarketOutcome: (command) => recordMarketOutcome(client, command),
+		hasMarketOutcome: (offerId) => hasMarketOutcome(client, offerId),
 	});
 }
 

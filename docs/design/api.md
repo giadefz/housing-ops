@@ -107,6 +107,7 @@ authenticated `memberId`; admin routes require `role: "admin"`. When
 | `GET /me/matches` | member | `match list` |
 | `GET /me/offers/:id` | member | `offer get` — includes `offer`, `dwelling`, decision, feed, analyses, interactions, verdicts |
 | `POST /me/offers/:id/verdict` | member | `verdict set` |
+| `POST /me/offers/:id/analyse` | member | `agent analyse` — body `{ force? }` |
 | `POST /me/offers/:id/interactions` | member | `interact` |
 | `GET /me/digest` | member | `profile digest` |
 | `POST /me/publish-now` | member | `publish now` |
@@ -143,6 +144,7 @@ root (D72). Request bodies are JSON; malformed or schema-invalid bodies return
 | `match list` | — | `{ matches: [{ offer: OfferSummary, likedBy: [{ memberId, name, userStatus }] }] }` — offers this member and at least one other both like, newest match first |
 | `offer get <id>` | id | `{ offer, decision?, feed?, analyses, interactions, verdicts }` |
 | `verdict set <id> --tier triage\|analyse --verdict screened\|shortlist\|reject\|hold --reason text [--pros a,b] [--cons a,b] [--price-assessment text] [--red-flags a,b] [--recommendation text] [--confidence 0-1]` | id + fields | `{ analysisId }` |
+| `agent analyse <offer-id> [--force]` | id | `{ analysisId, analysis: { tier: "analyse", verdict: shortlist\|reject\|hold, reason, pros, cons, priceAssessment?, redFlags?, recommendation?, confidence? }, reused?, model?, usage? }` |
 | `interact <id> --action viewed\|favorited\|starred\|rejected\|viewing-requested\|visited\|shared [--reason text]` | id + fields | `{ interactionId, userStatus }` |
 | `profile digest` | — | `{ profile, stats: { favorited, rejected, priceBands, topFeatures, seen }, generatedAt }` |
 | `profile get [path]` | optional path | `{ path, value }` |
@@ -169,3 +171,35 @@ layout, marketStatus?, userStatus, fetchedAt`. Full payloads come only from
 { viewed, total } }`. `favorited` is the member's current decisions with user
 status `favorited`, `viewing_requested`, or `visited` — undoing a like removes
 it from the digest.
+
+## Agent
+
+`agent analyse` asks a language model about one offer and records the answer as
+an `analyse` verdict with author `agent`.
+
+- The offer must be in the member's feed (`OFFER_NOT_IN_FEED`) and on the market:
+  an offer seen let, sold or gone, by anyone, is refused (`INVALID_TRANSITION`).
+- An analysis already recorded is returned again (`reused: true`) without a call;
+  `force` asks again.
+- A `shortlist` on an offer the member's filters turn down is recorded as `hold`.
+- Sent to the model: the listing and dwelling facts, the price against its area,
+  and the member's market, budget, areas, layouts, bedrooms, minimum size,
+  deal breakers and notes. Never the place, name, email, id or any other field.
+
+Each call may cost money. One member has one analysis running at a time: the same
+offer asked again meanwhile shares the result, another offer gets `AGENT_BUSY`
+(409). Too many calls get `AGENT_RATE_LIMITED` (429). The counts live in the
+process: a restart clears them, and each CLI run is its own process.
+
+| Environment variable | Meaning |
+|---|---|
+| `HOUSING_OPS_AGENT_API_KEY` | required |
+| `HOUSING_OPS_AGENT_MODEL` | required |
+| `HOUSING_OPS_AGENT_BASE_URL` | an OpenAI-compatible API, default `https://api.openai.com/v1` |
+| `HOUSING_OPS_AGENT_TIMEOUT_MS` | default `60000` |
+| `HOUSING_OPS_AGENT_MAX_PER_DAY` | calls per member in 24 hours, default `20` |
+| `HOUSING_OPS_AGENT_MIN_INTERVAL_MS` | between two calls of a member, default `10000` |
+
+Without key and model the application starts as usual and the call fails with
+`AGENT_UNAVAILABLE` (503). A model that cannot be reached or answers with
+something unusable gives `AGENT_ERROR` (502), and nothing is recorded.

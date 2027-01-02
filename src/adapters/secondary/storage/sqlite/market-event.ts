@@ -42,3 +42,14 @@ export function recordMarketOutcome(
 	});
 	close();
 }
+
+export function hasMarketOutcome(
+	database: Database.Database,
+	offerId: string,
+): boolean {
+	return (
+		database
+			.prepare("SELECT 1 FROM market_events WHERE offer_id = ? LIMIT 1")
+			.get(offerId) !== undefined
+	);
+}

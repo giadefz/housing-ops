@@ -1,3 +1,4 @@
+import type { AgentAnalysis } from "../schemas/agent.js";
 import type { AreaPrice } from "../domain/area-price.js";
 import type { Analysis, Interaction } from "../domain/analysis.js";
 import type { Decision, UserStatus } from "../domain/decision.js";
@@ -316,6 +317,29 @@ export interface JudgmentsPort {
 	publishNow(input: PublishQuery): Promise<PublishResult>;
 }
 
+/** One offer to analyse for one member. */
+export interface AnalyseCommand {
+	memberId: string;
+	offerId: string;
+	/** Ask the model again although an analysis is already recorded. */
+	force?: boolean;
+}
+
+/** The recorded analysis and what the model said. */
+export interface AnalyseResult {
+	analysisId: string;
+	analysis: AgentAnalysis;
+	/** True when an earlier analysis was returned and the model was not asked. */
+	reused?: boolean;
+	model?: string;
+	usage?: { inputTokens?: number; outputTokens?: number };
+}
+
+/** What a language model does for a member. */
+export interface AgentCapabilityPort {
+	analyseOffer(input: AnalyseCommand): Promise<AnalyseResult>;
+}
+
 /** Provider and filter catalogue. */
 export interface CatalogPort {
 	listProviders(): ProviderSummary[];
@@ -338,5 +362,6 @@ export interface ApplicationPort
 		ConfigPort,
 		OffersPort,
 		JudgmentsPort,
+		AgentCapabilityPort,
 		CatalogPort,
 		ScanPort {}

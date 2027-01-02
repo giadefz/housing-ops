@@ -53,6 +53,8 @@ export async function createWiring(
 		writeInstance,
 		clock,
 		pack,
+		agent: dependencies.agent,
+		agentLimits: dependencies.agentLimits,
 		events: publishers.events,
 		filters,
 		runtime,

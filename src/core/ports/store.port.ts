@@ -243,6 +243,8 @@ export interface OfferStorePort {
 	finishRun(runId: string, stats: RunStats): Promise<void>;
 	recordDeadLetter(entry: DeadLetterEntry): Promise<void>;
 	recordMarketOutcome(command: MarketOutcomeCommand): Promise<void>;
+	/** Whether the listing was ever seen let, sold, or gone. */
+	hasMarketOutcome(offerId: string): Promise<boolean>;
 }
 
 /** An open store plus its lifecycle. What composition holds and closes. */

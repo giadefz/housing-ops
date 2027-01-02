@@ -20,6 +20,7 @@ const commands = [
 	{ name: "feed fill", status: "implemented" },
 	{ name: "feed empty", status: "implemented" },
 	{ name: "verdict set", status: "implemented" },
+	{ name: "agent analyse <offer-id> [--force]", status: "implemented" },
 	{ name: "interact", status: "implemented" },
 	{ name: "profile", status: "implemented" },
 	{ name: "filter list", status: "implemented" },

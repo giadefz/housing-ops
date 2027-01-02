@@ -704,6 +704,8 @@ describePostgres("postgres store", () => {
 				runId,
 			},
 		});
+		expect(await store.hasMarketOutcome("offer-1")).toBe(true);
+		expect(await store.hasMarketOutcome("offer-2")).toBe(false);
 		expect(
 			(await store.findDecision(DEFAULT_MEMBER_ID, "offer-1"))
 				?.marketStatus,

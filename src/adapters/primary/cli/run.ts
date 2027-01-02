@@ -3,6 +3,7 @@ import { parseArgs, type ParsedArgs } from "./argv.js";
 import { formatErrorChain } from "../shared/error-log.js";
 import { fail, type Result } from "./result.js";
 import { toFailure } from "./failures.js";
+import { agentCommands } from "./commands/agent.js";
 import { help } from "./commands/help.js";
 import { feedCommands } from "./commands/feed.js";
 import { filterCommands } from "./commands/filter.js";
@@ -33,6 +34,7 @@ const commandHandlers: Record<string, CommandHandler> = {
 	...matchCommands,
 	...feedCommands,
 	...verdictCommands,
+	...agentCommands,
 	...interactCommands,
 	...profileCommands,
 	...publishCommands,

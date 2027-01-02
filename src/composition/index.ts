@@ -1,5 +1,6 @@
 import type { ApplicationPort } from "../core/ports/application.port.js";
 import { bootApplication } from "./boot.js";
+import { agentModule } from "./modules/agent.js";
 import { adminModule } from "./modules/admin.js";
 import { authModule, membersModule } from "./modules/members.js";
 import { catalogModule } from "./modules/catalog.js";
@@ -26,6 +27,7 @@ export async function composeApplication(
 		...configModule(wiring),
 		...offersModule(wiring),
 		...judgmentsModule(wiring),
+		...agentModule(wiring),
 		...catalogModule(wiring),
 		...scanModule(wiring),
 	};
