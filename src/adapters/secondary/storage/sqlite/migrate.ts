@@ -18,6 +18,7 @@ import { offerVersionTable } from "./offer-version.js";
 import { poolTable } from "./pool.js";
 import { providersStateTable } from "./providers-state.js";
 import { runTable } from "./run.js";
+import { saleAreaTable, saleTable } from "./sale.js";
 import { verdictTable } from "./verdict.js";
 
 /** Persistence definition for one domain object. Owned by the store adapter. */
@@ -129,6 +130,12 @@ const MIGRATIONS: Migration[] = [
 	{
 		version: 2,
 		statements: upgradeToNewModel,
+	},
+	{
+		version: 3,
+		statements: orderTables([saleTable, saleAreaTable]).map(
+			(table) => table.createTable,
+		),
 	},
 ];
 

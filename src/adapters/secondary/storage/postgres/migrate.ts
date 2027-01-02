@@ -16,6 +16,7 @@ import { offerTable } from "./offer.js";
 import { poolTable } from "./pool.js";
 import { providersStateTable } from "./providers-state.js";
 import { runTable } from "./run.js";
+import { saleAreaTable, saleTable } from "./sale.js";
 import { verdictTable } from "./verdict.js";
 import { one, rows } from "./batch.js";
 
@@ -67,6 +68,12 @@ const MIGRATIONS: Migration[] = [
 		),
 	},
 	{ version: 2, statements: [SEED_DEFAULT_MEMBER] },
+	{
+		version: 3,
+		statements: orderTables([saleTable, saleAreaTable]).flatMap(
+			(table) => table.statements,
+		),
+	},
 ];
 
 function latestVersion(): number {

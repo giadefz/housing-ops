@@ -10,6 +10,8 @@ export interface CountryPack {
 	addressKey(address: Address, attributes: Attributes): string;
 	/** The area prices are compared in, when it is finer than the locality. */
 	area?(address: Address, attributes: Attributes): string | undefined;
+	/** Areas for comparable sales, from most specific to broadest. */
+	areas?(address: Address, attributes: Attributes): string[];
 	mapLayout(providerTerm: string): LayoutType;
 	defaultProviders: string[];
 }

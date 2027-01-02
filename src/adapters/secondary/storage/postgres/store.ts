@@ -56,6 +56,7 @@ import {
 import { addToPool, listPoolBatch } from "./pool.js";
 import { countQueue, listQueue } from "./queue.js";
 import { finishRun, startRun } from "./run.js";
+import { countSales, findSales, saveSales } from "./sale.js";
 import { saveScanBatch } from "./scan-batch.js";
 import { listVerdicts, recordVerdict } from "./verdict.js";
 import { rows, one } from "./batch.js";
@@ -143,6 +144,9 @@ export function createPostgresStore(client: Client): OfferStorePort {
 		},
 		recordMarketOutcome: (command) => recordMarketOutcome(client, command),
 		hasMarketOutcome: (offerId) => hasMarketOutcome(client, offerId),
+		saveSales: (sales) => saveSales(client, sales),
+		findSales: (query) => findSales(client, query),
+		countSales: () => countSales(client),
 	});
 }
 

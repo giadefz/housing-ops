@@ -105,7 +105,7 @@ authenticated `memberId`; admin routes require `role: "admin"`. When
 | `DELETE /me/feed` | member | `feed empty` |
 | `GET /me/queue?status=&limit=` | member | `queue` |
 | `GET /me/matches` | member | `match list` |
-| `GET /me/offers/:id` | member | `offer get` — includes `offer`, `dwelling`, decision, feed, analyses, interactions, verdicts |
+| `GET /me/offers/:id` | member | `offer get` — includes `offer`, `dwelling`, decision, feed, analyses, interactions, verdicts, `areaPrice`, and `saleEstimate` |
 | `POST /me/offers/:id/verdict` | member | `verdict set` |
 | `POST /me/offers/:id/analyse` | member | `agent analyse` — body `{ force? }` |
 | `POST /me/offers/:id/interactions` | member | `interact` |
@@ -142,7 +142,8 @@ root (D72). Request bodies are JSON; malformed or schema-invalid bodies return
 | `feed empty` | — | `{ total, unjudged, judged }` — clears the feed and cursor |
 | `queue [--status view] [--limit n]` | flags | `{ offers: [OfferSummary], total }` — default view `to-evaluate`, limit 20 |
 | `match list` | — | `{ matches: [{ offer: OfferSummary, likedBy: [{ memberId, name, userStatus }] }] }` — offers this member and at least one other both like, newest match first |
-| `offer get <id>` | id | `{ offer, decision?, feed?, analyses, interactions, verdicts }` |
+| `offer get <id>` | id | `{ offer, decision?, feed?, analyses, interactions, verdicts, areaPrice?, saleEstimate? }` |
+| `sales import [--file <jsonl>]` | JSONL on stdin or file, one normalized `SaleInput` per line | `{ imported, total }` — normalizes address/area keys through the active country pack and upserts historical sales |
 | `verdict set <id> --tier triage\|analyse --verdict screened\|shortlist\|reject\|hold --reason text [--pros a,b] [--cons a,b] [--price-assessment text] [--red-flags a,b] [--recommendation text] [--confidence 0-1]` | id + fields | `{ analysisId }` |
 | `agent analyse <offer-id> [--force]` | id | `{ analysisId, analysis: { tier: "analyse", verdict: shortlist\|reject\|hold, reason, pros, cons, priceAssessment?, redFlags?, recommendation?, confidence? }, reused?, model?, usage? }` |
 | `interact <id> --action viewed\|favorited\|starred\|rejected\|viewing-requested\|visited\|shared [--reason text]` | id + fields | `{ interactionId, userStatus }` |

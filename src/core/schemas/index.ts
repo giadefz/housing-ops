@@ -38,3 +38,4 @@ export {
 	type QueueInput,
 	type VerdictInput,
 } from "./requests.js";
+export { SaleInputSchema, type SaleInput } from "./sales.js";

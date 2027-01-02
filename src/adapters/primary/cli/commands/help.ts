@@ -28,6 +28,7 @@ const commands = [
 	{ name: "provider list", status: "implemented" },
 	{ name: "provider test <id>", status: "implemented" },
 	{ name: "publish now", status: "implemented" },
+	{ name: "sales import [--file <jsonl>]", status: "implemented" },
 ];
 
 /** The command menu. */

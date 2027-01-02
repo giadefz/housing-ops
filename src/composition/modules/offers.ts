@@ -14,13 +14,15 @@ import type { CountryPack } from "../../core/domain/country-pack.js";
 import type { OfferStorePort } from "../../core/ports/store.port.js";
 import { listMatches } from "../../core/services/match.service.js";
 import { getOffer } from "../../core/services/offer.service.js";
+import { estimateOfferSalePrice } from "../../core/services/sale-estimate.service.js";
 import { listQueue } from "../../core/services/queue.service.js";
 import { memberProfile, withStore } from "../store.js";
 import type { Wiring } from "../types.js";
 
 /** Offer reads, the member's feed, and their matches. */
 export function offersModule(wiring: Wiring): OffersPort {
-	const { root, storeFactory, events, filters, runtime, pack } = wiring;
+	const { root, storeFactory, events, filters, runtime, pack, clock } =
+		wiring;
 	const medians = keptMedians(pack);
 	return {
 		getOffer: (input) =>
@@ -32,9 +34,20 @@ export function offersModule(wiring: Wiring): OffersPort {
 							await medians(store),
 							pack,
 						);
-						return areaPrice === undefined
-							? detail
-							: { ...detail, areaPrice };
+						const saleEstimate = await estimateOfferSalePrice({
+							history: store,
+							pack,
+							clock,
+							offer: detail.offer,
+							dwelling: detail.dwelling,
+						});
+						return {
+							...detail,
+							...(areaPrice === undefined ? {} : { areaPrice }),
+							...(saleEstimate === undefined
+								? {}
+								: { saleEstimate }),
+						};
 					},
 				),
 			),

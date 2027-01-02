@@ -100,6 +100,23 @@ day, and is absent when the area has fewer than five. The area is the
 locality of the address, or its region; a country pack can give a finer one with
 `area` (Ireland: the Dublin districts).
 
+## Estimated sale price
+
+`offer get` and `GET /me/offers/:id` also carry `saleEstimate` when there are
+enough historical sales with a known size in the home's areas: the predicted
+sale price, a low–high range, the median sold price per m², the number of sales
+used, a confidence (`low`, `medium`, or `high` from sample size and spread),
+the areas used (from the country pack's area hierarchy), the method, and the
+as-of time.
+
+It is deterministic: sales from the last three years in the same market,
+currency, and period, with a known size, are checked from the most specific
+area to broader areas, and through widening size, bedroom, and layout bands
+until at least five comparables match. The estimate is the median sold €/m²
+times the home's size; the range is the interquartile range. Rentals, homes
+without a size, and areas with fewer than five comparable sales have no
+estimate.
+
 ## Analysis record
 
 Written by `verdict set`, one per tier per offer (a later analyse supersedes the

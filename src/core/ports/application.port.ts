@@ -7,6 +7,7 @@ import type { FeedEntry } from "../domain/feed.js";
 import type { Listing } from "../domain/listing.js";
 import type { Offer } from "../domain/offer.js";
 import type { PipelineEvent } from "../domain/events.js";
+import type { SaleEstimate, SaleInput } from "../domain/sale.js";
 import type { Verdict } from "../domain/verdict.js";
 import type { Profile } from "../schemas/profile.js";
 import type { Instance } from "../schemas/instance.js";
@@ -53,6 +54,8 @@ export interface OfferDetail {
 	verdicts: Verdict[];
 	/** Its price per square meter against its area, when both are known. */
 	areaPrice?: AreaPrice;
+	/** Predicted sale price from historical sales, when enough comparables exist. */
+	saleEstimate?: SaleEstimate;
 }
 
 /** A request scoped to one member. */
@@ -348,6 +351,22 @@ export interface CatalogPort {
 	testProvider(id: string): Promise<ProviderTestResult>;
 }
 
+/** A request to import normalized historical sales. */
+export interface ImportSalesCommand {
+	sales: SaleInput[];
+}
+
+/** The number of sales saved and the total stored afterwards. */
+export interface SalesImportResult {
+	imported: number;
+	total: number;
+}
+
+/** Historical sale imports. */
+export interface SalesPort {
+	importSales(input: ImportSalesCommand): Promise<SalesImportResult>;
+}
+
 /** The scan command. */
 export interface ScanPort {
 	scan(input: ScanQuery): Promise<ScanResult>;
@@ -364,4 +383,5 @@ export interface ApplicationPort
 		JudgmentsPort,
 		AgentCapabilityPort,
 		CatalogPort,
+		SalesPort,
 		ScanPort {}

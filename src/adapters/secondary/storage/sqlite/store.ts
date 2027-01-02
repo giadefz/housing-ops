@@ -60,6 +60,7 @@ import { saveScanBatch } from "./scan-batch.js";
 import { addToPool, listPoolBatch } from "./pool.js";
 import { countQueue, listQueue } from "./queue.js";
 import { finishRun, startRun } from "./run.js";
+import { countSales, findSales, saveSales } from "./sale.js";
 import { listVerdicts, recordVerdict } from "./verdict.js";
 
 /** Opens a database file, migrating on open. Creates the file when missing. */
@@ -165,6 +166,9 @@ export function createSqliteStore(database: Database.Database): OfferStorePort {
 			recordMarketOutcome(database, command),
 		hasMarketOutcome: async (offerId) =>
 			hasMarketOutcome(database, offerId),
+		saveSales: async (sales) => saveSales(database, sales),
+		findSales: async (query) => findSales(database, query),
+		countSales: async () => countSales(database),
 	});
 }
 

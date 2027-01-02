@@ -1,5 +1,6 @@
 import type { PricedHome } from "../domain/area-price.js";
 import type { Analysis, Interaction } from "../domain/analysis.js";
+import type { SaleStorePort } from "./market-history.port.js";
 import type {
 	Decision,
 	MarketOutcome,
@@ -169,7 +170,7 @@ export interface MarketOutcomeCommand {
 }
 
 /** Persists and queries offers. Implemented by storage adapters. */
-export interface OfferStorePort {
+export interface OfferStorePort extends SaleStorePort {
 	saveDwelling(dwelling: Dwelling): Promise<void>;
 	findDwellingByAddressKey(addressKey: string): Promise<Dwelling | null>;
 	findDwellingById(id: string): Promise<Dwelling | null>;

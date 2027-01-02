@@ -28,10 +28,47 @@ const irishLayouts: Record<string, LayoutType> = {
 	penthouse: "penthouse",
 	studio: "studio",
 	terrace: "terrace",
+	terraced: "terrace",
 	"terraced house": "terrace",
+	"end of terrace": "terrace",
 	house: "house",
 	bungalow: "house",
+	"semi-d": "house",
+	"semi-d house": "house",
+	"semi-detached": "house",
+	detached: "house",
+	townhouse: "house",
+	residential: "house",
 };
+
+const IRISH_COUNTIES = [
+	"Carlow",
+	"Cavan",
+	"Clare",
+	"Cork",
+	"Donegal",
+	"Dublin",
+	"Galway",
+	"Kerry",
+	"Kildare",
+	"Kilkenny",
+	"Laois",
+	"Leitrim",
+	"Limerick",
+	"Longford",
+	"Louth",
+	"Mayo",
+	"Meath",
+	"Monaghan",
+	"Offaly",
+	"Roscommon",
+	"Sligo",
+	"Tipperary",
+	"Waterford",
+	"Westmeath",
+	"Wexford",
+	"Wicklow",
+] as const;
 
 function normalizeIrishAddress(
 	address: Address,
@@ -67,6 +104,25 @@ function mapIrishLayout(providerTerm: string): LayoutType {
 	return irishLayouts[providerTerm.toLowerCase().trim()] ?? "other";
 }
 
+/** The Dublin district then the county, or the county alone elsewhere. */
+function irishAreas(
+	address: Address,
+	attributes: Record<string, unknown>,
+): string[] {
+	const district = dublinDistrict(address, attributes);
+	const haystack = [address.freeText, address.locality, address.region]
+		.filter((part): part is string => typeof part === "string")
+		.join(" ");
+	const county = IRISH_COUNTIES.find((name) =>
+		new RegExp(`(^|[^a-z])${name}([^a-z]|$)`, "i").test(haystack),
+	);
+	const areas: string[] = [];
+	if (district) areas.push(district);
+	if (county) areas.push(county);
+	else if (district) areas.push("Dublin");
+	return areas;
+}
+
 /** Ireland: BER ratings, Eircodes, square meters, euro. */
 export const irelandPack: CountryPack = {
 	code: "ie",
@@ -75,6 +131,7 @@ export const irelandPack: CountryPack = {
 	defaultSizeUnit: "m2",
 	addressKey: normalizeIrishAddress,
 	area: dublinDistrict,
+	areas: irishAreas,
 	mapLayout: mapIrishLayout,
 	defaultProviders: ["daft", "myhome", "rentie"],
 };

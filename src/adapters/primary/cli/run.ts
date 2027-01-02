@@ -14,6 +14,7 @@ import { profileCommands } from "./commands/profile.js";
 import { providerCommands } from "./commands/provider.js";
 import { publishCommands } from "./commands/publish.js";
 import { queueCommands } from "./commands/queue.js";
+import { salesCommands } from "./commands/sales.js";
 import { scanCommands } from "./commands/scan.js";
 import { initCommands } from "./commands/init.js";
 import { memberCommands } from "./commands/member.js";
@@ -38,6 +39,7 @@ const commandHandlers: Record<string, CommandHandler> = {
 	...interactCommands,
 	...profileCommands,
 	...publishCommands,
+	...salesCommands,
 	...scanCommands,
 };
 

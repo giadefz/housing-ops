@@ -94,6 +94,8 @@ describe("migrate", () => {
 			"pool",
 			"providers_state",
 			"runs",
+			"sale_areas",
+			"sales",
 			"verdicts",
 		]);
 	});

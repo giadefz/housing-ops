@@ -34,6 +34,7 @@ import { setVerdict } from "../src/core/services/verdict.service.js";
 import { interact } from "../src/core/services/interaction.service.js";
 import { listQueue } from "../src/core/services/queue.service.js";
 import { buildDigest } from "../src/core/services/digest.service.js";
+import type { SaleRecord } from "../src/core/domain/sale.js";
 import { irelandPack } from "../src/countries/ie/pack.js";
 import { feedOrderKey } from "../src/adapters/secondary/storage/shared/feed-order.js";
 
@@ -311,6 +312,40 @@ describePostgres("postgres store", () => {
 		expect((await store.listMembers()).map((m) => m.id)).toContain(
 			member?.id,
 		);
+	});
+
+	it("stores historical sales and finds them by area hierarchy", async () => {
+		const sale = (id: string, areaKeys: string[]): SaleRecord => ({
+			id: `daft-sold:${id}`,
+			source: "daft-sold",
+			sourceId: id,
+			market: "buy",
+			price: { amount: 420_000, currency: "EUR", period: "once" },
+			soldAt: "2026-06-01",
+			askingPrice: 400_000,
+			addressKey: "1 main street dublin 8",
+			areaKeys,
+			size: { value: 100, unit: "m2" },
+			layout: "house",
+			rooms: { bedrooms: 3 },
+			attributes: { ber: "B2" },
+			fetchedAt: "2027-01-01T00:00:00.000Z",
+		});
+		await store.saveSales([
+			sale("a", ["Dublin 8", "Dublin"]),
+			sale("b", ["Cork"]),
+		]);
+		expect(await store.countSales()).toBe(2);
+		const found = await store.findSales({
+			market: "buy",
+			currency: "EUR",
+			period: "once",
+			areaKeys: ["Dublin 8", "Dublin"],
+			since: "2025-01-01T00:00:00.000Z",
+			withSize: true,
+		});
+		expect(found.map((entry) => entry.id)).toEqual(["daft-sold:a"]);
+		expect(found[0]?.areaKeys).toEqual(["Dublin 8", "Dublin"]);
 	});
 
 	it("lists the homes whose size is known, for the prices of an area", async () => {

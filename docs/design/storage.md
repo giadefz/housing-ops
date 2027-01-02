@@ -47,6 +47,11 @@ row DTO/mapping, and the queries together. `migrate.ts` collects the
 - `interactions` — `(id, member_id → members, offer_id → offers, action,
   reason?, created_at)`, append-only.
 - `market_events` — `(id, offer_id, outcome, observed_at, run_id)`.
+- `sales` — `(id, source, source_id, …, market, price_amount/currency/period,
+  sold_at, asking_price?, address_key, size_value/unit, layout, rooms,
+  attributes, fetched_at)` — normalized historical sales imported from sold
+  data; `UNIQUE(source, source_id)`. `sale_areas` holds the ordered area keys of
+  each sale for comparable searches.
 - `providers_state` — `(provider_id, last_run, last_ok, health,
   consecutive_failures)`.
 

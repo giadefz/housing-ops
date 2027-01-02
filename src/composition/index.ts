@@ -7,6 +7,7 @@ import { catalogModule } from "./modules/catalog.js";
 import { configModule } from "./modules/config.js";
 import { judgmentsModule } from "./modules/judgments.js";
 import { offersModule } from "./modules/offers.js";
+import { salesModule } from "./modules/sales.js";
 import { scanModule } from "./modules/scan.js";
 import type { ApplicationDependencies } from "./types.js";
 import { createWiring } from "./wiring.js";
@@ -29,6 +30,7 @@ export async function composeApplication(
 		...judgmentsModule(wiring),
 		...agentModule(wiring),
 		...catalogModule(wiring),
+		...salesModule(wiring),
 		...scanModule(wiring),
 	};
 }
